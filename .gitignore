@@ -1,0 +1,21 @@
+# Generados por colcon
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Bags (pesados)
+*.zip
+*.mcap
+*.db3
+
+# Notas y material personal
+notas/
+
+# Dependencias que baja setup.sh (versiones fijas, no se versionan)
+deps/
+ros2_ws/src/crazyswarm2/
