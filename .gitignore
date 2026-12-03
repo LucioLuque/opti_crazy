@@ -8,10 +8,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Bags (pesados)
+# Bags: solo entran comprimidos en bags/ (con fecha y contenido en el nombre)
 *.zip
 *.mcap
 *.db3
+!bags/*.zip
 
 # Notas y material personal
 notas/
