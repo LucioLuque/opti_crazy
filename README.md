@@ -18,6 +18,9 @@ cd opti_crazy
 crazyswarm2 y el firmware del Crazyflie en versiones fijas, compila el firmware como módulo de
 Python (lo usa el simulador) y compila el workspace. Se puede volver a correr sin problema.
 
+`requirements-apt.txt` lista los paquetes del sistema, incluido `git`, que el script instala con
+`apt`. El script usa `pip` para instalar las dependencias de Python de `requirements.txt`.
+
 En cada terminal nueva:
 
 ```bash

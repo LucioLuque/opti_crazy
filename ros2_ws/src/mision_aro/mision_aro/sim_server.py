@@ -181,11 +181,12 @@ def main():
     _watchdog_del_firmware()
 
     import rclpy
+    from rclpy.executors import ExternalShutdownException
     from crazyflie_sim.crazyflie_server import main as main_servidor
     try:
         main_servidor()
-    except RuntimeError:
-        # crazyswarm2 llama a rclpy.try_shutdown() después de que Ctrl+C ya cerró todo.
+    except (ExternalShutdownException, RuntimeError):
+        # Ctrl+C puede cerrar el contexto mientras crazyswarm2 todavía está en spin.
         if rclpy.ok():
             raise
 
