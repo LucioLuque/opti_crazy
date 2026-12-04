@@ -1,0 +1,138 @@
+Corrida: bash scripts/correr_sim.sh resultados/completa levels:=auto realismo:=lab
+Simulación con realismo 'lab': ruido y cortes del OptiTrack, demora de la radio, retardo de respuesta y viento.
+Las fallas son de 1 a 3 cm contra una tolerancia de 2 cm; la de formación es la deriva sin corrección entre drones.
+
+[estado] ESPERANDO_DATOS [nivel 1/3: cf1]
+[estado] LISTO: 13 pasos, 59 s [nivel 1/3: cf1]
+[estado] DESPEGAR: paso 1/13, ida, 3.6 s [nivel 1/3: cf1]
+[estado] ESTABILIZAR: paso 2/13, ida, 1.0 s [nivel 1/3: cf1]
+[estado] IR_A_A: paso 3/13, ida, 9.7 s [nivel 1/3: cf1]
+[estado] ESPERAR_ARO_QUIETO: paso 4/13, ida, 0.0 s [nivel 1/3: cf1]
+[estado] CRUZAR: paso 5/13, ida, 6.6 s [nivel 1/3: cf1]
+[estado] IR_AL_DESTINO: paso 6/13, ida, 7.7 s [nivel 1/3: cf1]
+[estado] HOVER_OBJETIVO: paso 7/13, ida, 2.0 s [nivel 1/3: cf1]
+[estado] IR_A_A: paso 8/13, vuelta, 7.7 s [nivel 1/3: cf1]
+[estado] ESPERAR_ARO_QUIETO: paso 9/13, vuelta, 0.0 s [nivel 1/3: cf1]
+[estado] CRUZAR: paso 10/13, vuelta, 6.6 s [nivel 1/3: cf1]
+[estado] IR_AL_DESTINO: paso 11/13, vuelta, 9.7 s [nivel 1/3: cf1]
+[estado] ESTABILIZAR: paso 12/13, vuelta, 1.0 s [nivel 1/3: cf1]
+[estado] ATERRIZAR: paso 13/13, vuelta, 3.0 s [nivel 1/3: cf1]
+[estado] ENTRE_NIVELES: nivel 1 completo, sigue el nivel 2 [nivel 1/3: cf1]
+[estado] ESPERANDO_DATOS [nivel 2/3: cf1,cf2]
+[estado] LISTO: 23 pasos, 70 s [nivel 2/3: cf1,cf2]
+[estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 2/3: cf1,cf2]
+[estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR_FORMACION: paso 3/23, ida, 1.4 s [nivel 2/3: cf1,cf2]
+[estado] IR_A_A: paso 4/23, ida, 7.6 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR_FILA: paso 5/23, ida, 1.5 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR_FILA: paso 6/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] ESPERAR_ARO_QUIETO: paso 7/23, ida, 0.0 s [nivel 2/3: cf1,cf2]
+[estado] CRUZAR: paso 8/23, ida, 9.5 s [nivel 2/3: cf1,cf2]
+[estado] REARMAR_FORMACION: paso 9/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] REARMAR_FORMACION: paso 10/23, ida, 1.5 s [nivel 2/3: cf1,cf2]
+[estado] IR_AL_DESTINO: paso 11/23, ida, 6.2 s [nivel 2/3: cf1,cf2]
+[estado] HOVER_OBJETIVO: paso 12/23, ida, 2.0 s [nivel 2/3: cf1,cf2]
+[estado] IR_A_A: paso 13/23, vuelta, 6.2 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR_FILA: paso 14/23, vuelta, 1.5 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR_FILA: paso 15/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] ESPERAR_ARO_QUIETO: paso 16/23, vuelta, 0.0 s [nivel 2/3: cf1,cf2]
+[estado] CRUZAR: paso 17/23, vuelta, 9.5 s [nivel 2/3: cf1,cf2]
+[estado] REARMAR_FORMACION: paso 18/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] REARMAR_FORMACION: paso 19/23, vuelta, 1.5 s [nivel 2/3: cf1,cf2]
+[estado] IR_AL_DESTINO: paso 20/23, vuelta, 7.6 s [nivel 2/3: cf1,cf2]
+[estado] SEPARARSE: paso 21/23, vuelta, 1.4 s [nivel 2/3: cf1,cf2]
+[estado] ESTABILIZAR: paso 22/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
+[estado] ATERRIZAR: paso 23/23, vuelta, 3.0 s [nivel 2/3: cf1,cf2]
+[estado] ENTRE_NIVELES: nivel 2 completo, sigue el nivel 3 [nivel 2/3: cf1,cf2]
+[estado] ESPERANDO_DATOS [nivel 3/3: cf1,cf2,cf3]
+[estado] LISTO: 23 pasos, 78 s [nivel 3/3: cf1,cf2,cf3]
+[estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR_FORMACION: paso 3/23, ida, 3.8 s [nivel 3/3: cf1,cf2,cf3]
+[estado] IR_A_A: paso 4/23, ida, 6.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR_FILA: paso 5/23, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR_FILA: paso 6/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ESPERAR_ARO_QUIETO: paso 7/23, ida, 0.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] CRUZAR: paso 8/23, ida, 12.4 s [nivel 3/3: cf1,cf2,cf3]
+[estado] REARMAR_FORMACION: paso 9/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] REARMAR_FORMACION: paso 10/23, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[estado] IR_AL_DESTINO: paso 11/23, ida, 4.7 s [nivel 3/3: cf1,cf2,cf3]
+[estado] HOVER_OBJETIVO: paso 12/23, ida, 2.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] IR_A_A: paso 13/23, vuelta, 4.7 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR_FILA: paso 14/23, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR_FILA: paso 15/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ESPERAR_ARO_QUIETO: paso 16/23, vuelta, 0.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] CRUZAR: paso 17/23, vuelta, 12.4 s [nivel 3/3: cf1,cf2,cf3]
+[estado] REARMAR_FORMACION: paso 18/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] REARMAR_FORMACION: paso 19/23, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[estado] IR_AL_DESTINO: paso 20/23, vuelta, 6.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] SEPARARSE: paso 21/23, vuelta, 3.8 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ESTABILIZAR: paso 22/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ATERRIZAR: paso 23/23, vuelta, 3.0 s [nivel 3/3: cf1,cf2,cf3]
+[estado] FIN: misión completa [nivel 3/3: cf1,cf2,cf3]
+
+Bag: resultados/completa
+Drones: cf1, cf2, cf3
+
+=== Nivel 1/3: cf1 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.496 m (fuera del despegue y el aterrizaje)
+  [OK] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.005 m
+  [OK] 2.0 s en el OBJETIVO                               2.00 s, a 0.016 m del OBJETIVO, se movió 0.014 m
+  [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.018 m
+  [OK] Aterrizaje en el ORIGEN                            error máximo: 0.001 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.748 m
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.012 m (radio útil 0.23 m)
+
+Todos los requisitos se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf1: medio 2.9 cm, RMS 3.6 cm, máximo 11.9 cm; durante CRUZAR máximo 8.0 cm
+
+=== Nivel 2/3: cf1, cf2 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.492 m (fuera del despegue y el aterrizaje)
+  [OK] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.019 m
+  [FALLA] 2.0 s en el OBJETIVO                               2.00 s, a 0.022 m del OBJETIVO, se movió 0.012 m
+  [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.018 m
+  [OK] Aterrizaje en el ORIGEN                            error máximo: 0.001 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.804 m
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.027 m (radio útil 0.23 m)
+  [OK] Formación entre 0.25 y 0.3 m                       0.243-0.314 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.243 m
+  [OK] Nadie vuela debajo de otro                         nunca
+
+1 requisito(s) NO se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf1: medio 2.6 cm, RMS 3.1 cm, máximo 8.8 cm; durante CRUZAR máximo 6.2 cm
+  cf2: medio 2.7 cm, RMS 3.2 cm, máximo 7.7 cm; durante CRUZAR máximo 6.9 cm
+
+=== Nivel 3/3: cf1, cf2, cf3 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.492 m (fuera del despegue y el aterrizaje)
+  [FALLA] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.021 m
+  [FALLA] 2.0 s en el OBJETIVO                               2.00 s, a 0.015 m del OBJETIVO, se movió 0.025 m
+  [FALLA] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.021 m
+  [OK] Aterrizaje en el ORIGEN                            error máximo: 0.003 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.981 m
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.012 m (radio útil 0.23 m)
+  [FALLA] Formación entre 0.25 y 0.3 m                       0.217-0.309 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.217 m
+  [OK] Nadie vuela debajo de otro                         nunca
+
+4 requisito(s) NO se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf1: medio 2.9 cm, RMS 3.5 cm, máximo 7.6 cm; durante CRUZAR máximo 6.8 cm
+  cf2: medio 2.5 cm, RMS 2.9 cm, máximo 6.9 cm; durante CRUZAR máximo 6.1 cm
+  cf3: medio 2.8 cm, RMS 3.4 cm, máximo 8.6 cm; durante CRUZAR máximo 8.1 cm

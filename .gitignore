@@ -20,3 +20,7 @@ notas/
 # Dependencias que baja setup.sh (versiones fijas, no se versionan)
 deps/
 ros2_ws/src/crazyswarm2/
+
+# Corridas de la simulación: solo se versionan los resúmenes del validador (resultados/*.txt)
+resultados/*.log
+resultados/*/
