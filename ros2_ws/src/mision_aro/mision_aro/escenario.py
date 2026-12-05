@@ -61,6 +61,14 @@ class Escenario(Node):
         self.declare_parameter('random_between_levels', True)
         self.declare_parameter('random_move_period', 0.0)     # [s], 0 = no se mueve en vuelo
         self.declare_parameter('random_move_amplitude', 0.4)  # [m] corrimiento sobre la pared
+        # Solo el OBJETIVO: la VENTANA es la real (OptiTrack) y no se publica ni se dibuja acá.
+        # El OBJETIVO arranca en el parámetro `goal`.
+        self.declare_parameter('solo_objetivo', False)
+        self.solo_objetivo = self.get_parameter('solo_objetivo').value
+        if self.solo_objetivo:
+            g = [float(v) for v in comun.p(self, 'goal')]
+            self.set_parameters([Parameter('goal_x', value=g[0]), Parameter('goal_y', value=g[1]),
+                                 Parameter('goal_z', value=g[2])])
 
         semilla = self.get_parameter('seed').value
         self.rng = random.Random(semilla if semilla else None)
@@ -69,8 +77,8 @@ class Escenario(Node):
         self.sorteado = False
         self.ultimo_movimiento = None
 
-        self.pub_aro = self.create_publisher(PoseStamped, comun.p(self, 'hoop_topic'),
-                                             comun.QOS_POSES)
+        self.pub_aro = None if self.solo_objetivo else self.create_publisher(
+            PoseStamped, comun.p(self, 'hoop_topic'), comun.QOS_POSES)
         self.pub_obj = None
         if comun.p(self, 'goal_topic'):
             self.pub_obj = self.create_publisher(PoseStamped, comun.p(self, 'goal_topic'),
@@ -118,7 +126,8 @@ class Escenario(Node):
         msg.pose.position = Point(x=float(centro[0]), y=float(centro[1]), z=float(centro[2]))
         o = msg.pose.orientation
         o.x, o.y, o.z, o.w = cuaternion_yaw(math.radians(yaw))
-        self.pub_aro.publish(msg)
+        if self.pub_aro is not None:
+            self.pub_aro.publish(msg)
         if self.pub_obj is not None and objetivo != self._ultimo_objetivo:
             g = PoseStamped()
             g.header.stamp, g.header.frame_id = stamp, comun.p(self, 'world_frame')
@@ -157,7 +166,8 @@ class Escenario(Node):
             c.orientation_mode = InteractiveMarkerControl.FIXED
             ventana.controls.append(c)
         self._poner_pose(ventana.pose, centro, yaw)
-        self.server.insert(ventana, feedback_callback=self._mueven_ventana)
+        if not self.solo_objetivo:
+            self.server.insert(ventana, feedback_callback=self._mueven_ventana)
 
         obj = InteractiveMarker()
         obj.header.frame_id, obj.name = frame, 'objetivo'
@@ -211,7 +221,8 @@ class Escenario(Node):
         centro, yaw, objetivo = self._valores()
         pv = Pose()
         self._poner_pose(pv, centro, yaw)
-        self.server.setPose('ventana', pv)
+        if not self.solo_objetivo:
+            self.server.setPose('ventana', pv)
         po = Pose()
         po.position = Point(x=float(objetivo[0]), y=float(objetivo[1]), z=float(objetivo[2]))
         po.orientation.w = 1.0

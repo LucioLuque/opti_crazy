@@ -12,6 +12,8 @@ Opciones para el laboratorio tal como está hoy:
                              se levanta poses_bridge para separarlo en un PoseStamped por dron
     ventana_virtual:=true    no hay ventana ni objetivo reales: los publica el nodo escenario
                              (se arrastran en RViz con la herramienta Interact, tecla i)
+    objetivo_virtual:=true   la VENTANA es la real (OptiTrack) y solo el OBJETIVO es virtual:
+                             arranca en `goal` y se arrastra en RViz
 
 Antes de arrancar, revisar que todo esté conectado:
     ros2 run mision_aro chequeo --ros-args --params-file <params>
@@ -38,8 +40,12 @@ def nodos(context):
         niveles = [n for n in arg('levels').split(';') if n.strip()]
 
     virtual = arg('ventana_virtual').lower() == 'true'
+    solo_objetivo = not virtual and arg('objetivo_virtual').lower() == 'true'
     comunes = [arg('params'), {'drones': drones}]
     if virtual:
+        # La ventana virtual va por su propio tópico, para no mezclarse con la del OptiTrack.
+        comunes.append({'goal_topic': '/escenario/objetivo', 'hoop_topic': '/escenario/ventana'})
+    elif solo_objetivo:
         comunes.append({'goal_topic': '/escenario/objetivo'})
     mision = {'follower_mode': arg('follower_mode'),
               'autostart': arg('autostart').lower() == 'true',
@@ -53,9 +59,11 @@ def nodos(context):
                            parameters=comunes + [{'poses_array': arg('poses_array'),
                                                   'frame_id': arg('frame_id')}],
                            output='screen'))
-    if virtual:
+    if virtual or solo_objetivo:
         extras.append(Node(package='mision_aro', executable='escenario', name='escenario',
-                           parameters=comunes + [{'mode': 'manual'}], output='screen'))
+                           parameters=comunes + [{'mode': 'manual',
+                                                  'solo_objetivo': solo_objetivo}],
+                           output='screen'))
     return extras + [
         Node(package='mision_aro', executable='mission_manager', name='mission_manager',
              parameters=comunes + [mision], output='screen', emulate_tty=True),
@@ -83,6 +91,7 @@ def generate_launch_description():
         DeclareLaunchArgument('poses_array', default_value=''),
         DeclareLaunchArgument('frame_id', default_value='world'),
         DeclareLaunchArgument('ventana_virtual', default_value='false'),
+        DeclareLaunchArgument('objetivo_virtual', default_value='false'),
         DeclareLaunchArgument('rviz', default_value='true'),
         OpaqueFunction(function=nodos),
     ])

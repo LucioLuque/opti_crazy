@@ -10,16 +10,16 @@
     world_frame: world
 
     # --- Entradas (consigna 5.2: PoseStamped; los nombres se mapean el día del vuelo)
-    pose_topic: /mocap/{name}/pose        # A COMPLETAR: pose de cada CF
-    hoop_topic: /ventana/pose             # A COMPLETAR: T_v (VENTANA)
-    hoop_normal_axis: x                   # A CONFIRMAR: qué eje de R_v es la normal a la PARED
-    hoop_radius: 0.3                      # A COMPLETAR: r_v [m]
-    goal: [0.0, 1.5, 1.0]                 # A COMPLETAR: OBJETIVO [m]
+    pose_topic: /vrpn_mocap/{name}/pose   # OptiTrack del lab (PoseStamped, 120 Hz)
+    hoop_topic: /vrpn_mocap/ventana1/pose # ventana del lab (con ventana_virtual:=true se usa la virtual)
+    hoop_normal_axis: x                   # eje de R_v normal a la PARED
+    hoop_radius: 0.2286                   # r_v [m]: la ventana del lab mide 0,4572 m de diámetro
+    goal: [1.58, 0.77, 0.885]             # OBJETIVO [m]: 0,8 m detrás de ventana1 (04/12)
     goal_topic: ''                        # si dan el OBJETIVO por tópico (PoseStamped)
 
     # --- Salidas (crazyswarm2 del laboratorio; puede que pasen por su "gate")
-    srv_prefix: /{name}                   # A CONFIRMAR: takeoff, land, go_to, notify_setpoints_stop
-    cmd_full_state_topic: /{name}/cmd_full_state   # A CONFIRMAR (¿/{name}/gated/cmd_full_state?)
+    srv_prefix: /{name}                   # takeoff, land, go_to, notify_setpoints_stop
+    cmd_full_state_topic: /{name}/cmd_full_state   # pasa por el gate del lab (cmd_gate_{name})
     emergency_topic: /mision/emergencia
 
     # --- Valores de la consigna (planificador.py, Parametros): pisar si los cambian
@@ -39,14 +39,14 @@ mission_manager:
     # follower_mode, autostart, z_bias y levels van como argumentos de lab.launch.py
 
 # Ventana y objetivo virtuales (lab.launch.py ventana_virtual:=true): dónde aparecen al arrancar.
-# Después se arrastran en RViz. En el bag del lab los pads estaban cerca de y = 0, entre
-# x = 0,1 y 1,5: la pared virtual en y = -0,9 deja a los drones de un lado y el OBJETIVO del otro.
+# Después se arrastran en RViz. Los pads están sobre y = -1,46, entre x = -1,36 y 0,52: la pared
+# virtual en y = -0,5 deja a los drones de un lado y el OBJETIVO del otro.
 escenario:
   ros__parameters:
-    hoop_x: 0.8
-    hoop_y: -0.9
-    hoop_z: 1.0
+    hoop_x: -0.4
+    hoop_y: -0.5
+    hoop_z: 0.9
     hoop_yaw_deg: -90.0
-    goal_x: 0.8
-    goal_y: -1.55
-    goal_z: 1.0
+    goal_x: -0.4
+    goal_y: 0.4
+    goal_z: 0.9
