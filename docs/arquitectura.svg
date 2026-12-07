@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600" font-family="DejaVu Sans, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Arquitectura del sistema</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
 <style>
@@ -9,66 +9,86 @@
 .h{font-size:14px;font-weight:600}.s{font-size:11.5px}.l{font-size:11px;fill:#444441}.lt{font-size:12px;fill:#5F5E5A}
 .a{stroke:#5F5E5A;stroke-width:1.3;fill:none}.ar{stroke:#A32D2D;stroke-width:1.3;fill:none}.ap{stroke:#534AB7;stroke-width:1.3;fill:none}
 </style></defs>
-<rect width="900" height="600" fill="#FFFFFF"/>
+<rect width="960" height="720" fill="#FFFFFF"/>
 
 <!-- Entradas -->
 <g class="ext"><rect x="20" y="40" width="200" height="62" rx="8"/><text class="h" x="120" y="64" text-anchor="middle">OptiTrack</text><text class="s" x="120" y="82" text-anchor="middle">framework del lab</text><text class="s" x="120" y="96" text-anchor="middle">(en sim: fake_mocap)</text></g>
-<g class="sim"><rect x="20" y="430" width="200" height="62" rx="8"/><text class="h" x="120" y="454" text-anchor="middle">sim_server</text><text class="s" x="120" y="472" text-anchor="middle">crazyswarm2 + firmware</text><text class="s" x="120" y="486" text-anchor="middle">(solo simulación)</text></g>
+<text class="l" x="24" y="122">/vrpn_mocap/{name}/pose</text>
+<text class="l" x="24" y="136">/vrpn_mocap/ventana1/pose</text>
+<text class="l" x="24" y="150">(PoseStamped)</text>
+
+<g class="own"><rect x="20" y="180" width="200" height="76" rx="8"/><text class="h" x="120" y="202" text-anchor="middle">virtual_scene</text><text class="s" x="120" y="220" text-anchor="middle">VENTANA y OBJETIVO virtuales,</text><text class="s" x="120" y="234" text-anchor="middle">se arrastran en RViz (sim; en</text><text class="s" x="120" y="248" text-anchor="middle">el lab, virtual_hoop/_goal)</text></g>
+<text class="l" x="24" y="274">/virtual_scene/hoop (en sim:</text>
+<text class="l" x="24" y="288">  /vrpn_mocap/ventana1/pose)</text>
+<text class="l" x="24" y="302">/virtual_scene/goal</text>
+<text class="l" x="24" y="316">(PoseStamped; a mission_manager,</text>
+<text class="l" x="24" y="330">  safety y viz)</text>
+
+<g class="sim"><rect x="20" y="470" width="200" height="62" rx="8"/><text class="h" x="120" y="494" text-anchor="middle">sim_server</text><text class="s" x="120" y="512" text-anchor="middle">crazyswarm2 + firmware</text><text class="s" x="120" y="526" text-anchor="middle">(solo simulación)</text></g>
 
 <!-- Nodos propios -->
+<g class="own"><rect x="330" y="40" width="240" height="56" rx="8"/><text class="h" x="450" y="64" text-anchor="middle">viz</text><text class="s" x="450" y="82" text-anchor="middle">ENTORNO, PARED, drones, estado</text></g>
 <g class="own"><rect x="330" y="150" width="240" height="96" rx="8"/><text class="h" x="450" y="174" text-anchor="middle">mission_manager</text><text class="s" x="450" y="194" text-anchor="middle">planificador (generador de</text><text class="s" x="450" y="208" text-anchor="middle">trayectorias) + seguidor</text><text class="s" x="450" y="226" text-anchor="middle">full_state | go_to</text></g>
 <g class="saf"><rect x="330" y="300" width="240" height="72" rx="8"/><text class="h" x="450" y="324" text-anchor="middle">safety</text><text class="s" x="450" y="344" text-anchor="middle">parada de emergencia</text><text class="s" x="450" y="358" text-anchor="middle">(pared, ENTORNO, pose, distancia)</text></g>
-<g class="own"><rect x="330" y="40" width="240" height="56" rx="8"/><text class="h" x="450" y="64" text-anchor="middle">viz</text><text class="s" x="450" y="82" text-anchor="middle">ENTORNO, PARED, drones, estado</text></g>
+<g class="own"><rect x="330" y="470" width="240" height="62" rx="8"/><text class="h" x="450" y="492" text-anchor="middle">preflight</text><text class="s" x="450" y="510" text-anchor="middle">antes de volar: parámetros de la</text><text class="s" x="450" y="524" text-anchor="middle">misión, poses, servicios, gate</text></g>
 
 <!-- Salidas -->
-<g class="ext"><rect x="680" y="40" width="200" height="56" rx="8"/><text class="h" x="780" y="64" text-anchor="middle">RViz</text><text class="s" x="780" y="82" text-anchor="middle">visualización</text></g>
-<g class="ext"><rect x="680" y="250" width="200" height="96" rx="8"/><text class="h" x="780" y="274" text-anchor="middle">crazyflie_server</text><text class="s" x="780" y="292" text-anchor="middle">crazyswarm2 (gate del lab)</text><text class="s" x="780" y="310" text-anchor="middle">→ radio → Crazyflies</text><text class="s" x="780" y="328" text-anchor="middle">(en sim: sim_server)</text></g>
+<g class="ext"><rect x="740" y="40" width="200" height="56" rx="8"/><text class="h" x="840" y="64" text-anchor="middle">RViz</text><text class="s" x="840" y="82" text-anchor="middle">visualización</text></g>
+<g class="ext"><rect x="740" y="250" width="200" height="96" rx="8"/><text class="h" x="840" y="274" text-anchor="middle">crazyflie_server</text><text class="s" x="840" y="292" text-anchor="middle">crazyswarm2 + gate del lab</text><text class="s" x="840" y="310" text-anchor="middle">→ radio → Crazyflies</text><text class="s" x="840" y="328" text-anchor="middle">(en sim: sim_server)</text></g>
+<g class="sim"><rect x="740" y="400" width="200" height="76" rx="8"/><text class="h" x="840" y="422" text-anchor="middle">radio</text><text class="s" x="840" y="440" text-anchor="middle">sim con realismo: retrasos,</text><text class="s" x="840" y="454" text-anchor="middle">pérdidas y cortes, en el medio</text><text class="s" x="840" y="468" text-anchor="middle">(/radio/{name}/...)</text></g>
 
-<!-- OptiTrack -> nodos -->
-<path d="M220 70 L280 70 L280 190 L328 190" class="a" marker-end="url(#arrow)"/>
-<path d="M280 190 L280 330 L328 330" class="a" marker-end="url(#arrow)"/>
-<path d="M280 70 L328 70" class="a" marker-end="url(#arrow)"/>
-<text class="l" x="226" y="122">/mocap/{name}/pose</text>
-<text class="l" x="226" y="136">/ventana/pose</text>
-<text class="l" x="226" y="150">(PoseStamped)</text>
+<!-- OptiTrack -> nodos (poses) -->
+<path d="M220 70 L280 70 L280 330 L328 330" class="a" marker-end="url(#arrow)"/>
+<path d="M280 190 L328 190" class="a" marker-end="url(#arrow)"/>
+<path d="M280 68 L328 68" class="a" marker-end="url(#arrow)"/>
+<!-- virtual_scene -> nodos (VENTANA y OBJETIVO virtuales) -->
+<path d="M220 218 L300 218 L300 226 L328 226" class="ap" marker-end="url(#arrow)"/>
 
 <!-- mission_manager -> crazyflie_server -->
-<path d="M570 210 L640 210 L640 280 L678 280" class="ap" marker-end="url(#arrow)"/>
-<text class="l" x="578" y="186">srv: /{name}/takeoff, land,</text>
-<text class="l" x="578" y="199">go_to, notify_setpoints_stop</text>
-<text class="l" x="578" y="228">topic: /{name}/cmd_full_state</text>
+<path d="M570 200 L630 200 L630 280 L738 280" class="ap" marker-end="url(#arrow)"/>
+<text class="l" x="636" y="182">srv: /{name}/arm, takeoff, land,</text>
+<text class="l" x="636" y="195">go_to, notify_setpoints_stop</text>
+<text class="l" x="636" y="226">topic: /{name}/cmd_full_state</text>
+<text class="l" x="636" y="239">(gate → /{name}/gated/...)</text>
 
 <!-- safety -> crazyflie_server -->
-<path d="M570 336 L678 320" class="ar" marker-end="url(#arrow)"/>
-<text class="l" x="580" y="362">srv: land, notify_setpoints_stop</text>
+<path d="M570 340 L738 322" class="ar" marker-end="url(#arrow)"/>
+<text class="l" x="584" y="364">srv: land, notify_setpoints_stop</text>
 
-<!-- safety -> mission_manager / viz (emergencia) -->
-<path d="M420 300 L420 248" class="ar" marker-end="url(#arrow)"/>
-<text class="l" x="300" y="280" fill="#A32D2D">/mision/emergencia</text>
-<path d="M570 330 L610 330 L610 120 L560 98" class="ar" marker-end="url(#arrow)"/>
+<!-- safety <-> mission_manager -->
+<path d="M410 300 L410 248" class="ar" marker-end="url(#arrow)"/>
+<text class="l" x="296" y="280" fill="#A32D2D">/mission/emergency</text>
+<text class="l" x="296" y="293" fill="#A32D2D">(también a viz)</text>
+<path d="M490 248 L490 298" class="ap" marker-end="url(#arrow)"/>
+<text class="l" x="496" y="268">/mission/state,</text>
+<text class="l" x="496" y="281">/mission/active_drones</text>
 
 <!-- mission_manager -> viz / RViz -->
 <path d="M480 150 L480 98" class="ap" marker-end="url(#arrow)"/>
-<text class="l" x="486" y="128">/mision/estado</text>
-<path d="M570 68 L678 68" class="a" marker-end="url(#arrow)"/>
-<text class="l" x="582" y="60">/mision/markers</text>
-<path d="M570 160 L660 160 L660 98" class="ap" marker-end="url(#arrow)"/>
-<text class="l" x="664" y="140">/mision/plan_markers</text>
+<text class="l" x="486" y="128">/mission/state</text>
+<path d="M570 68 L738 68" class="a" marker-end="url(#arrow)"/>
+<text class="l" x="590" y="60">/mission/markers</text>
+<path d="M570 160 L780 160 L780 98" class="ap" marker-end="url(#arrow)"/>
+<text class="l" x="786" y="130">/mission/plan_markers</text>
+
+<!-- preflight: lee los parámetros del mission_manager -->
+<path d="M570 500 L710 500 L710 336 L738 336" class="a" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+<text class="l" x="580" y="494">/cmd_gate_{name}: ¿abierto?</text>
 
 <!-- sim_server -> OptiTrack falso -->
-<path d="M120 430 L120 104" class="a" marker-end="url(#arrow)" stroke-dasharray="5 4"/>
-<text class="l" x="126" y="300">/tf (solo sim)</text>
-<path d="M678 330 L640 330 L640 470 L222 470" class="a" stroke-dasharray="5 4"/>
+<path d="M220 500 L250 500 L250 90 L222 90" class="a" marker-end="url(#arrow)" stroke-dasharray="5 4"/>
+<text class="l" x="256" y="440">/tf (sim)</text>
 
 <!-- Servicios de usuario -->
-<text class="lt" x="330" y="420">Servicios para el operador:</text>
-<text class="l" x="330" y="438">/mision/start (std_srvs/Trigger): arranca la misión</text>
-<text class="l" x="330" y="454">/seguridad/abortar (std_srvs/Trigger): aterrizan todos</text>
+<text class="lt" x="20" y="580">Servicios para el operador:</text>
+<text class="l" x="20" y="598">/mission/start (std_srvs/Trigger): arranca la misión (con niveles, los siguientes arrancan solos)</text>
+<text class="l" x="20" y="614">/safety/abort (std_srvs/Trigger): aterrizan todos</text>
 
 <!-- Leyenda -->
-<g class="own"><rect x="20" y="530" width="14" height="14" rx="3"/></g><text class="l" x="40" y="541">nodos propios (paquete mision_aro)</text>
-<g class="saf"><rect x="260" y="530" width="14" height="14" rx="3"/></g><text class="l" x="280" y="541">seguridad</text>
-<g class="ext"><rect x="370" y="530" width="14" height="14" rx="3"/></g><text class="l" x="390" y="541">framework / herramientas externas</text>
-<g class="sim"><rect x="610" y="530" width="14" height="14" rx="3"/></g><text class="l" x="630" y="541">solo en simulación</text>
-<text class="l" x="20" y="572">Los nombres de los tópicos y servicios son parámetros ({name} = cf1, cf2, cf3): se remapean el día del vuelo (consigna 5.2).</text>
+<g class="own"><rect x="20" y="640" width="14" height="14" rx="3"/></g><text class="l" x="40" y="651">nodos propios (paquete hoop_mission)</text>
+<g class="saf"><rect x="260" y="640" width="14" height="14" rx="3"/></g><text class="l" x="280" y="651">seguridad</text>
+<g class="ext"><rect x="370" y="640" width="14" height="14" rx="3"/></g><text class="l" x="390" y="651">framework del lab / herramientas externas</text>
+<g class="sim"><rect x="680" y="640" width="14" height="14" rx="3"/></g><text class="l" x="700" y="651">solo en simulación</text>
+<text class="l" x="20" y="684">Los nombres de los tópicos y servicios son parámetros ({name} = cf1, cf2, cf3): se remapean el día del vuelo (consigna 5.2).</text>
+<text class="l" x="20" y="700">La simulación usa los mismos nombres que el lab, y no arranca si la terminal está conectada a la red del lab.</text>
 </svg>

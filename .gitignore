@@ -24,3 +24,6 @@ ros2_ws/src/crazyswarm2/
 # Corridas de la simulación: solo se versionan los resúmenes del validador (resultados/*.txt)
 resultados/*.log
 resultados/*/
+
+# Material del traspaso y doc del lab (tiene credenciales): no se versiona
+notas_traspaso/

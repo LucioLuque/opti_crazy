@@ -112,5 +112,5 @@ Para usarlo, en cada terminal:
   cd $RAIZ && source entorno.sh
 
 Probar la simulación (abre RViz y la misión arranca sola):
-  ros2 launch mision_aro sim.launch.py drones:=cf1 autostart:=true
+  ros2 launch hoop_mission sim.launch.py drones:=cf1 autostart:=true
 EOF

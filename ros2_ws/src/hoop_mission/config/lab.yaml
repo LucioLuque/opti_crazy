@@ -1,0 +1,51 @@
+# Parámetros para volar en el laboratorio. 
+# Los nombres son formatos: '{name}' se reemplaza por el nombre de cada dron (cf1, cf2, cf3).
+# Para probar que todo esté conectado antes de despegar:
+#   ros2 run hoop_mission preflight      (con la misión ya lanzada)
+/**:
+  ros__parameters:
+    drones: [cf1, cf2, cf3]
+    world_frame: world
+
+    # --- Entradas. PoseStamped, los nombres se mapean el dia de laa presentacion
+    pose_topic: /vrpn_mocap/{name}/pose   # OptiTrack del lab (PoseStamped, 120 Hz)
+   
+    hoop_topic: /vrpn_mocap/ventana1/pose # ventana del lab (con virtual_hoop:=true se usa la virtual)
+    hoop_normal_axis: x                   # eje de R_v normal a la PARED
+    hoop_radius: 0.2286                   # r_v [m]: radio de la ventana en metros
+    # OBJETIVO [m] por defecto (con virtual_goal:=true es donde arranca la esfera; se
+    # arrastra en RViz). Del otro lado de la rueda tal como estaba el 04/12 (centro en
+    # x = 0,79, y = -0,14), y lejos de los bordes del volumen del lab (±1,5 m).
+    goal: [0.8, 0.7, 0.9]
+    goal_topic: ''                        # si dan el OBJETIVO por tópico (PoseStamped)
+
+    # --- Salidas (crazyswarm2 del laboratorio; puede que pasen por su "gate")
+    srv_prefix: /{name}                   # takeoff, land, go_to, notify_setpoints_stop
+    cmd_full_state_topic: /{name}/cmd_full_state   # pasa por el gate del lab (cmd_gate_{name})
+    emergency_topic: /mission/emergency
+
+    # --- Valores de la consigna (planner.py, Params): pisar si los cambian
+    # geofence_min: [-2.0, -2.0, 0.0]
+    # geofence_max: [2.0, 2.0, 2.0]
+    # wall_thickness: 0.05                # ΔP, grosor de la pared virtual
+    # wall_distance: 0.3                  # D_P, distnacia de los drones a la pared
+    # flight_height: 0.5                  # despega esta distancia desde donde esta
+    # min_flight_z: 0.5
+    # form_dist_min: 0.25
+    # form_dist_max: 0.30
+    v_max: 0.3                            # velocidad maxima
+
+mission_manager:
+  ros__parameters:
+    stream_rate: 25.0
+    arm_before_takeoff: true              # /{name}/arm de cada dron del nivel antes del takeoff
+    # follower_mode, autostart y levels van como argumentos de lab.launch.py
+
+# VENTANA virtual (lab.launch.py virtual_hoop:=true): dónde aparece al arrancar; después se
+# arrastra en RViz. El OBJETIVO virtual (virtual_goal:=true) arranca en `goal`.
+virtual_scene:
+  ros__parameters:
+    hoop_x: -0.4
+    hoop_y: -0.5
+    hoop_z: 0.9
+    hoop_yaw_deg: -90.0

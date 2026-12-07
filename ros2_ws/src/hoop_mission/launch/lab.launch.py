@@ -1,0 +1,99 @@
+"""Vuelo real.
+
+No levanta simulador ni mocap falso: usa las poses y los servicios de los drones reales.
+Los nombres de tópicos y servicios están en config/lab.yaml; también se puede pasar otro
+archivo con params:=.
+
+    ros2 launch hoop_mission lab.launch.py drones:=cf1                       # nivel 1
+    ros2 launch hoop_mission lab.launch.py drones:=cf1,cf2,cf3 levels:=auto  # los 3 niveles
+    ros2 launch hoop_mission lab.launch.py params:=/ruta/a/mi_lab.yaml
+
+Opciones para el laboratorio. Lo virtual lo publica el nodo virtual_scene y se arrastra en RViz
+(tecla i):
+    virtual_hoop:=true   VENTANA virtual en /virtual_scene/hoop, en vez de la del OptiTrack;
+                         arranca donde dice la sección `virtual_scene` de lab.yaml.
+    virtual_goal:=true   OBJETIVO virtual en /virtual_scene/goal, en vez de quedar fijo en `goal`;
+                         arranca en `goal` de lab.yaml.
+
+Antes de arrancar, con la misión ya lanzada, revisar que todo esté conectado con:
+    ros2 run hoop_mission preflight
+La misión arranca con: ros2 service call /mission/start std_srvs/srv/Trigger (con levels, los
+niveles siguientes arrancan solos; con wait_start_between_levels:=true, cada uno espera su start)
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def parse_levels(levels_arg, drones):
+    """Niveles: 'auto' (cf1, después cf1,cf2, después todos) o a mano, separados por ';'
+    (ej. 'cf1;cf1,cf2'). Vacío = una sola misión con todos."""
+    if levels_arg == 'auto':
+        return [','.join(drones[:k]) for k in range(1, len(drones) + 1)]
+    return [level for level in levels_arg.split(';') if level.strip()]
+
+
+def nodes(context):
+    share = get_package_share_directory('hoop_mission')  # ruta del paquete instalado
+    arg = lambda name: LaunchConfiguration(name).perform(context)  # noqa: E731 valor de un argumento
+
+    drones = [d.strip() for d in arg('drones').split(',') if d.strip()]  # ["cf1", "cf2", "cf3"]
+    virtual_hoop = arg('virtual_hoop').lower() == 'true'
+    virtual_goal = arg('virtual_goal').lower() == 'true'
+
+    common = [arg('params'), {'drones': drones}]
+    # Si son virtuales, pisan los tópicos por defecto (los reales).
+    if virtual_hoop:
+        common.append({'hoop_topic': '/virtual_scene/hoop'})
+    if virtual_goal:
+        common.append({'goal_topic': '/virtual_scene/goal'})
+
+    # follower_mode: full_state o go_to.
+    # autostart: true o false (espera /mission/start para arrancar).
+    mission = {'follower_mode': arg('follower_mode'),
+               'autostart': arg('autostart').lower() == 'true',
+               'levels': parse_levels(arg('levels'), drones) or [''],
+               'level_pause': float(arg('level_pause')),
+               'wait_start_between_levels': arg('wait_start_between_levels').lower() == 'true'}
+    launched = []
+    if virtual_hoop or virtual_goal:
+        launched.append(Node(package='hoop_mission', executable='virtual_scene', name='virtual_scene',
+                             parameters=common + [{'mode': 'manual',
+                                                   'publish_hoop': virtual_hoop,
+                                                   'publish_goal': virtual_goal,
+                                                   'goal_from_param': True}],
+                             output='screen'))
+    return launched + [
+        Node(package='hoop_mission', executable='mission_manager', name='mission_manager',
+             parameters=common + [mission], output='screen', emulate_tty=True),
+        Node(package='hoop_mission', executable='safety', name='safety',
+             parameters=common, output='screen', emulate_tty=True),
+        Node(package='hoop_mission', executable='viz', name='viz',
+             parameters=common, output='screen'),
+        Node(package='rviz2', executable='rviz2', name='rviz2',
+             arguments=['-d', os.path.join(share, 'config', 'mission.rviz')],
+             condition=IfCondition(LaunchConfiguration('rviz'))),
+    ]
+
+
+def generate_launch_description():
+    share = get_package_share_directory('hoop_mission')
+    return LaunchDescription([
+        DeclareLaunchArgument('params', default_value=os.path.join(share, 'config', 'lab.yaml')),
+        DeclareLaunchArgument('drones', default_value='cf1'),
+        DeclareLaunchArgument('follower_mode', default_value='full_state'),
+        DeclareLaunchArgument('autostart', default_value='false'),
+        DeclareLaunchArgument('levels', default_value=''),
+        DeclareLaunchArgument('level_pause', default_value='2.0'),
+        # false: un solo /mission/start; los niveles siguientes arrancan solos después de la pausa.
+        DeclareLaunchArgument('wait_start_between_levels', default_value='false'),
+        DeclareLaunchArgument('virtual_hoop', default_value='false'),
+        DeclareLaunchArgument('virtual_goal', default_value='false'),
+        DeclareLaunchArgument('rviz', default_value='true'),
+        OpaqueFunction(function=nodes),
+    ])

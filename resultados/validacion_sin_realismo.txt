@@ -1,8 +1,10 @@
-Corrida: bash scripts/correr_sim.sh resultados/sin_realismo levels:=auto
-Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento).
+Corrida: bash scripts/run_sim.sh resultados/sin_realismo levels:=auto
+Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento). Código del 06/12: arm antes de
+cada despegue, tópicos con los nombres del lab, paquete hoop_mission.
 
 [estado] ESPERANDO_DATOS [nivel 1/3: cf1]
 [estado] LISTO: 13 pasos, 59 s [nivel 1/3: cf1]
+[estado] ARMAR: cf1, 1.0 s [nivel 1/3: cf1]
 [estado] DESPEGAR: paso 1/13, ida, 3.6 s [nivel 1/3: cf1]
 [estado] ESTABILIZAR: paso 2/13, ida, 1.0 s [nivel 1/3: cf1]
 [estado] IR_A_A: paso 3/13, ida, 9.7 s [nivel 1/3: cf1]
@@ -19,6 +21,7 @@ Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento).
 [estado] ENTRE_NIVELES: nivel 1 completo, sigue el nivel 2 [nivel 1/3: cf1]
 [estado] ESPERANDO_DATOS [nivel 2/3: cf1,cf2]
 [estado] LISTO: 23 pasos, 70 s [nivel 2/3: cf1,cf2]
+[estado] ARMAR: cf1,cf2, 1.0 s [nivel 2/3: cf1,cf2]
 [estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 2/3: cf1,cf2]
 [estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
 [estado] ARMAR_FORMACION: paso 3/23, ida, 1.4 s [nivel 2/3: cf1,cf2]
@@ -45,6 +48,7 @@ Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento).
 [estado] ENTRE_NIVELES: nivel 2 completo, sigue el nivel 3 [nivel 2/3: cf1,cf2]
 [estado] ESPERANDO_DATOS [nivel 3/3: cf1,cf2,cf3]
 [estado] LISTO: 23 pasos, 78 s [nivel 3/3: cf1,cf2,cf3]
+[estado] ARMAR: cf1,cf2,cf3, 1.0 s [nivel 3/3: cf1,cf2,cf3]
 [estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 3/3: cf1,cf2,cf3]
 [estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
 [estado] ARMAR_FORMACION: paso 3/23, ida, 3.8 s [nivel 3/3: cf1,cf2,cf3]
@@ -89,7 +93,7 @@ Drones: cf1, cf2, cf3
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.6 cm
+  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.6 cm; durante CRUZAR máximo 1.5 cm
 
 === Nivel 2/3: cf1, cf2 ===
 
@@ -110,8 +114,8 @@ Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
-  cf2: medio 0.4 cm, RMS 0.6 cm, máximo 1.8 cm; durante CRUZAR máximo 1.5 cm
+  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.5 cm; durante CRUZAR máximo 1.5 cm
+  cf2: medio 0.4 cm, RMS 0.6 cm, máximo 1.5 cm; durante CRUZAR máximo 1.5 cm
 
 === Nivel 3/3: cf1, cf2, cf3 ===
 
@@ -123,15 +127,15 @@ Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
   [OK] 2.0 s en el OBJETIVO                               2.00 s, a 0.000 m del OBJETIVO, se movió 0.000 m
   [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.000 m
   [OK] Aterrizaje en el ORIGEN                            error máximo: 0.000 m
-  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.992 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.995 m
   [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.000 m (radio útil 0.23 m)
-  [OK] Formación entre 0.25 y 0.3 m                       0.265-0.284 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
-  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.265 m
+  [OK] Formación entre 0.25 y 0.3 m                       0.275-0.275 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.275 m
   [OK] Nadie vuela debajo de otro                         nunca
 
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.6 cm
-  cf2: medio 0.4 cm, RMS 0.6 cm, máximo 1.8 cm; durante CRUZAR máximo 1.8 cm
-  cf3: medio 0.4 cm, RMS 0.6 cm, máximo 1.8 cm; durante CRUZAR máximo 1.8 cm
+  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
+  cf2: medio 0.4 cm, RMS 0.5 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
+  cf3: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm

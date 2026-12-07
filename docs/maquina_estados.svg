@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="640" viewBox="0 0 680 640" font-family="DejaVu Sans, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="790" viewBox="0 0 760 790" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Máquina de estados de la misión</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
 <style>
@@ -9,23 +9,34 @@
 .h{font-size:14px;font-weight:500}.s{font-size:12px}.l{font-size:12px;fill:#5F5E5A}
 .a{stroke:#5F5E5A;stroke-width:1.5;fill:none}
 </style></defs>
-<rect width="680" height="640" fill="#FFFFFF"/>
-<g class="g"><rect x="60" y="30" width="200" height="48" rx="8"/><text class="h" x="160" y="50" text-anchor="middle">Esperando datos</text><text class="s" x="160" y="68" text-anchor="middle">poses, VENTANA</text></g>
-<g class="g"><rect x="60" y="92" width="200" height="48" rx="8"/><text class="h" x="160" y="112" text-anchor="middle">Listo / plan inválido</text><text class="s" x="160" y="130" text-anchor="middle">planifica; inválido: no despega</text></g>
-<g class="g"><rect x="60" y="154" width="200" height="48" rx="8"/><text class="h" x="160" y="174" text-anchor="middle">Despegar</text><text class="s" x="160" y="192" text-anchor="middle">a 0,5 m, cada uno</text></g>
-<g class="p"><rect x="60" y="216" width="200" height="48" rx="8"/><text class="h" x="160" y="236" text-anchor="middle">Armar formación</text><text class="s" x="160" y="254" text-anchor="middle">arriba de los pads</text></g>
-<g class="p"><rect x="60" y="278" width="200" height="48" rx="8"/><text class="h" x="160" y="298" text-anchor="middle">Ir a A</text><text class="s" x="160" y="316" text-anchor="middle">traslación en formación</text></g>
-<g class="p"><rect x="60" y="340" width="200" height="48" rx="8"/><text class="h" x="160" y="360" text-anchor="middle">Armar fila</text><text class="s" x="160" y="378" text-anchor="middle">hasta P_pre</text></g>
-<g class="t"><rect x="60" y="402" width="200" height="48" rx="8"/><text class="h" x="160" y="422" text-anchor="middle">Esperar aro quieto</text><text class="s" x="160" y="440" text-anchor="middle">con VENTANA fija: pasa</text></g>
-<g class="t"><rect x="60" y="464" width="200" height="48" rx="8"/><text class="h" x="160" y="484" text-anchor="middle">Cruzar</text><text class="s" x="160" y="502" text-anchor="middle">tren por el eje</text></g>
-<g class="p"><rect x="400" y="464" width="200" height="48" rx="8"/><text class="h" x="500" y="484" text-anchor="middle">Rearmar formación</text><text class="s" x="500" y="502" text-anchor="middle">en B</text></g>
-<g class="p"><rect x="400" y="402" width="200" height="48" rx="8"/><text class="h" x="500" y="422" text-anchor="middle">Ir al destino</text><text class="s" x="500" y="440" text-anchor="middle">OBJETIVO o sobre pads</text></g>
-<g class="g"><rect x="400" y="340" width="200" height="48" rx="8"/><text class="h" x="500" y="369" text-anchor="middle">¿Ida o vuelta?</text></g>
-<g class="g"><rect x="400" y="278" width="200" height="48" rx="8"/><text class="h" x="500" y="298" text-anchor="middle">Hover en OBJETIVO</text><text class="s" x="500" y="316" text-anchor="middle">2 s, empieza vuelta</text></g>
-<g class="p"><rect x="400" y="216" width="200" height="48" rx="8"/><text class="h" x="500" y="236" text-anchor="middle">Separarse</text><text class="s" x="500" y="254" text-anchor="middle">cada uno sobre su pad</text></g>
-<g class="g"><rect x="400" y="154" width="200" height="48" rx="8"/><text class="h" x="500" y="174" text-anchor="middle">Aterrizar</text><text class="s" x="500" y="192" text-anchor="middle">en el ORIGEN</text></g>
-<g class="g"><rect x="400" y="92" width="200" height="48" rx="8"/><text class="h" x="500" y="121" text-anchor="middle">Fin</text></g>
+<rect width="760" height="790" fill="#FFFFFF"/>
+
+<!-- Columna izquierda: preparación, despegue e ida hasta cruzar -->
+<g class="g"><rect x="60" y="30" width="200" height="48" rx="8"/><text class="h" x="160" y="50" text-anchor="middle">Esperando datos</text><text class="s" x="160" y="68" text-anchor="middle">poses, VENTANA, OBJETIVO</text></g>
+<g class="g"><rect x="60" y="92" width="200" height="48" rx="8"/><text class="h" x="160" y="112" text-anchor="middle">Listo / plan inválido</text><text class="s" x="160" y="130" text-anchor="middle">espera /mission/start</text></g>
+<g class="g"><rect x="60" y="154" width="200" height="48" rx="8"/><text class="h" x="160" y="174" text-anchor="middle">Armar</text><text class="s" x="160" y="192" text-anchor="middle">arm de los drones del nivel</text></g>
+<g class="g"><rect x="60" y="216" width="200" height="48" rx="8"/><text class="h" x="160" y="236" text-anchor="middle">Despegar</text><text class="s" x="160" y="254" text-anchor="middle">0,5 m sobre el ORIGEN</text></g>
+<g class="g"><rect x="60" y="278" width="200" height="48" rx="8"/><text class="h" x="160" y="298" text-anchor="middle">Estabilizar</text><text class="s" x="160" y="316" text-anchor="middle">1 s quietos a 0,5 m</text></g>
+<g class="p"><rect x="60" y="340" width="200" height="48" rx="8"/><text class="h" x="160" y="360" text-anchor="middle">Armar formación</text><text class="s" x="160" y="378" text-anchor="middle">arriba del ORIGEN</text></g>
+<g class="p"><rect x="60" y="402" width="200" height="48" rx="8"/><text class="h" x="160" y="422" text-anchor="middle">Ir a A</text><text class="s" x="160" y="440" text-anchor="middle">traslación en formación</text></g>
+<g class="p"><rect x="60" y="464" width="200" height="48" rx="8"/><text class="h" x="160" y="484" text-anchor="middle">Armar fila</text><text class="s" x="160" y="502" text-anchor="middle">hasta P_pre</text></g>
+<g class="t"><rect x="60" y="526" width="200" height="48" rx="8"/><text class="h" x="160" y="546" text-anchor="middle">Esperar aro quieto</text><text class="s" x="160" y="564" text-anchor="middle">VENTANA quieta 1 s</text></g>
+<g class="t"><rect x="60" y="588" width="200" height="48" rx="8"/><text class="h" x="160" y="608" text-anchor="middle">Cruzar</text><text class="s" x="160" y="626" text-anchor="middle">en fila por el eje</text></g>
+
+<!-- Columna derecha: después del cruce, vuelta y aterrizaje -->
+<g class="p"><rect x="400" y="588" width="200" height="48" rx="8"/><text class="h" x="500" y="608" text-anchor="middle">Rearmar formación</text><text class="s" x="500" y="626" text-anchor="middle">en B</text></g>
+<g class="p"><rect x="400" y="526" width="200" height="48" rx="8"/><text class="h" x="500" y="546" text-anchor="middle">Ir al destino</text><text class="s" x="500" y="564" text-anchor="middle">OBJETIVO o sobre el ORIGEN</text></g>
+<g class="g"><rect x="400" y="464" width="200" height="48" rx="8"/><text class="h" x="500" y="493" text-anchor="middle">¿Ida o vuelta?</text></g>
+<g class="g"><rect x="400" y="402" width="200" height="48" rx="8"/><text class="h" x="500" y="422" text-anchor="middle">Hover en OBJETIVO</text><text class="s" x="500" y="440" text-anchor="middle">2 s, empieza la vuelta</text></g>
+<g class="p"><rect x="400" y="340" width="200" height="48" rx="8"/><text class="h" x="500" y="360" text-anchor="middle">Separarse</text><text class="s" x="500" y="378" text-anchor="middle">cada uno sobre su ORIGEN</text></g>
+<g class="g"><rect x="400" y="278" width="200" height="48" rx="8"/><text class="h" x="500" y="298" text-anchor="middle">Estabilizar</text><text class="s" x="500" y="316" text-anchor="middle">1 s quietos a 0,5 m</text></g>
+<g class="g"><rect x="400" y="216" width="200" height="48" rx="8"/><text class="h" x="500" y="236" text-anchor="middle">Aterrizar</text><text class="s" x="500" y="254" text-anchor="middle">en el ORIGEN</text></g>
+<g class="g"><rect x="400" y="154" width="200" height="48" rx="8"/><text class="h" x="500" y="183" text-anchor="middle">¿Quedan niveles?</text></g>
+<g class="g"><rect x="400" y="92" width="200" height="48" rx="8"/><text class="h" x="500" y="112" text-anchor="middle">Entre niveles</text><text class="s" x="500" y="130" text-anchor="middle">pausa, replanifica</text></g>
+<g class="g"><rect x="630" y="154" width="100" height="48" rx="8"/><text class="h" x="680" y="183" text-anchor="middle">Fin</text></g>
 <g class="r"><rect x="400" y="30" width="200" height="48" rx="8"/><text class="h" x="500" y="50" text-anchor="middle">Emergencia</text><text class="s" x="500" y="68" text-anchor="middle">aterrizan todos</text></g>
+
+<!-- Flechas de la columna izquierda (hacia abajo) -->
 <line x1="160" y1="78" x2="160" y2="90" class="a" marker-end="url(#arrow)"/>
 <line x1="160" y1="140" x2="160" y2="152" class="a" marker-end="url(#arrow)"/>
 <line x1="160" y1="202" x2="160" y2="214" class="a" marker-end="url(#arrow)"/>
@@ -33,20 +44,40 @@
 <line x1="160" y1="326" x2="160" y2="338" class="a" marker-end="url(#arrow)"/>
 <line x1="160" y1="388" x2="160" y2="400" class="a" marker-end="url(#arrow)"/>
 <line x1="160" y1="450" x2="160" y2="462" class="a" marker-end="url(#arrow)"/>
-<line x1="260" y1="488" x2="398" y2="488" class="a" marker-end="url(#arrow)"/>
+<line x1="160" y1="512" x2="160" y2="524" class="a" marker-end="url(#arrow)"/>
+<line x1="160" y1="574" x2="160" y2="586" class="a" marker-end="url(#arrow)"/>
+<!-- Cruzar -> Rearmar formación -->
+<line x1="260" y1="612" x2="398" y2="612" class="a" marker-end="url(#arrow)"/>
+<!-- Columna derecha (hacia arriba) -->
+<line x1="500" y1="588" x2="500" y2="576" class="a" marker-end="url(#arrow)"/>
+<line x1="500" y1="526" x2="500" y2="514" class="a" marker-end="url(#arrow)"/>
 <line x1="500" y1="464" x2="500" y2="452" class="a" marker-end="url(#arrow)"/>
-<line x1="500" y1="402" x2="500" y2="390" class="a" marker-end="url(#arrow)"/>
+<text class="l" x="508" y="460">ida</text>
+<!-- Hover -> Ir a A (la vuelta empieza igual que la ida) -->
+<line x1="400" y1="426" x2="262" y2="426" class="a" marker-end="url(#arrow)"/>
+<!-- vuelta: ¿Ida o vuelta? -> Separarse -->
+<path d="M600 488 L640 488 L640 364 L602 364" class="a" marker-end="url(#arrow)"/>
+<text class="l" x="646" y="430">vuelta</text>
 <line x1="500" y1="340" x2="500" y2="328" class="a" marker-end="url(#arrow)"/>
-<line x1="400" y1="302" x2="262" y2="302" class="a" marker-end="url(#arrow)"/>
-<path d="M600 364 L630 364 L630 240 L602 240" class="a" marker-end="url(#arrow)"/>
+<line x1="500" y1="278" x2="500" y2="266" class="a" marker-end="url(#arrow)"/>
 <line x1="500" y1="216" x2="500" y2="204" class="a" marker-end="url(#arrow)"/>
+<!-- ¿Quedan niveles? -->
 <line x1="500" y1="154" x2="500" y2="142" class="a" marker-end="url(#arrow)"/>
-<text class="l" x="508" y="336">ida</text>
-<text class="l" x="636" y="304">vuelta</text>
-<g class="p"><rect x="60" y="540" width="14" height="14" rx="3"/></g>
-<text class="l" x="82" y="551">viaje o reacomodo, con separación verificada</text>
-<g class="t"><rect x="380" y="540" width="14" height="14" rx="3"/></g>
-<text class="l" x="402" y="551">cruce: fuera de formación</text>
-<text class="l" x="60" y="584">Emergencia (nodo safety): desde cualquier estado en vuelo, por pared, ENTORNO,</text>
-<text class="l" x="60" y="602">pose perdida &gt; 0,2 s, CF a &lt; 0,15 m u orden del operador. El motivo se muestra en pantalla.</text>
+<text class="l" x="508" y="150">sí</text>
+<line x1="600" y1="178" x2="628" y2="178" class="a" marker-end="url(#arrow)"/>
+<text class="l" x="604" y="172">no</text>
+<!-- Entre niveles -> Esperando datos (siguiente nivel) -->
+<path d="M400 116 L310 116 L310 54 L262 54" class="a" marker-end="url(#arrow)"/>
+<text class="l" x="318" y="80">siguiente</text>
+<text class="l" x="318" y="95">nivel</text>
+
+<!-- Leyenda -->
+<g class="p"><rect x="60" y="664" width="14" height="14" rx="3"/></g>
+<text class="l" x="82" y="675">movimiento con separación verificada (formación o reacomodo)</text>
+<g class="t"><rect x="510" y="664" width="14" height="14" rx="3"/></g>
+<text class="l" x="532" y="675">cruce: sin replanificar</text>
+<text class="l" x="60" y="706">Replanificación: al terminar cada paso, si la VENTANA o el OBJETIVO cambiaron, se replanifica desde</text>
+<text class="l" x="60" y="724">donde están (Reacomodar + resto del plan); sin plan seguro, esperan quietos (Esperando plan) y reintentan.</text>
+<text class="l" x="60" y="748">Emergencia (nodo safety): desde cualquier estado en vuelo, por pared, ENTORNO, pose perdida &gt; 0,2 s,</text>
+<text class="l" x="60" y="766">CF a &lt; 0,15 m, caída, desvío del setpoint u orden del operador. El motivo se muestra en pantalla.</text>
 </svg>
