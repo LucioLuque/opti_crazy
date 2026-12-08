@@ -34,6 +34,8 @@ Cada paso del plan se ejecuta así:
 El control no usa la pose de los drones (lazo abierto). La pose la vigila el nodo de seguridad;
 si publica una emergencia, este nodo deja de mandar comandos en el acto.
 """
+from collections import deque
+
 import numpy as np
 import rclpy
 import rclpy.duration
@@ -41,9 +43,10 @@ from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
 from crazyflie_interfaces.msg import FullState
 from crazyflie_interfaces.srv import Arm, GoTo, Land, NotifySetpointsStop, Takeoff
-from geometry_msgs.msg import Point, PoseStamped
+from geometry_msgs.msg import Point, PointStamped
 from rclpy.node import Node
-from std_msgs.msg import String
+from rclpy.parameter import Parameter
+from std_msgs.msg import Float64MultiArray, String
 from std_srvs.srv import Trigger
 from visualization_msgs.msg import MarkerArray
 
@@ -70,6 +73,11 @@ class MissionManager(Node):
         self.declare_parameter('stream_rate', 25.0)            # [Hz]
         self.declare_parameter('step_slack', 0.5)              # margen tras takeoff/land/go_to [s]
         self.declare_parameter('pose_max_age', 0.5)            # pose vieja: no se planifica [s]
+        # Cero de cada dron (dónde está apoyado): el promedio de pad_window segundos de poses, con
+        # al menos pad_min_samples y quieto (desvío estándar menor que pad_max_std).
+        self.declare_parameter('pad_window', 1.0)              # [s]
+        self.declare_parameter('pad_min_samples', 20)
+        self.declare_parameter('pad_max_std', 0.01)            # [m]
         self.declare_parameter('autostart', False)
         self.declare_parameter('autostart_delay', 3.0)         # [s] con el plan listo
         self.declare_parameter('levels', [''])                 # drones de cada nivel, ej. 'cf1,cf2'
@@ -106,6 +114,8 @@ class MissionManager(Node):
 
         # --- Entradas
         self.poses = {}              # dron -> (PoseStamped, instante de llegada)
+        self.pose_history = {}       # dron -> deque de (instante [s], posición) del último pad_window
+        self.pad_zero = {}           # dron -> cero medido (posición apoyado)
         self.hoop_pose = None
         self.hoop_history = []       # [(instante, centro, normal)] de los últimos segundos
 
@@ -128,15 +138,19 @@ class MissionManager(Node):
         self.step_start_time = None
         self._arm_end_time = None
 
-        for d in self.drones:
-            self.create_subscription(PoseStamped, shared.topic(self, 'pose_topic', d),
-                                     lambda m, d=d: self._on_pose(d, m), shared.QOS_POSES)
-        self.create_subscription(PoseStamped, shared.param_value(self, 'hoop_topic'),
-                                 self._on_hoop, shared.QOS_POSES)
+        self.mocap = shared.MocapInput(self, self.drones, on_drone=self._on_pose,
+                                       on_hoop=lambda m, _source: self._on_hoop(m))
         self.create_subscription(String, shared.param_value(self, 'emergency_topic'),
                                  self._on_emergency, shared.QOS_LATCHED)
 
         self.pub_state = self.create_publisher(String, shared.STATE_TOPIC, shared.QOS_LATCHED)
+        self.pub_geofence = self.create_publisher(Float64MultiArray, shared.GEOFENCE_TOPIC,
+                                                  shared.QOS_LATCHED)
+        self._geofence = None
+        self.pub_pad_zero = {d: self.create_publisher(PointStamped,
+                                                      shared.PAD_ZERO_TOPIC.format(name=d),
+                                                      shared.QOS_LATCHED)
+                             for d in self.drones}
         # Qué drones vuelan en el nivel actual (para safety: los demás están apoyados).
         self.pub_active_drones = self.create_publisher(String, shared.ACTIVE_DRONES_TOPIC,
                                                        shared.QOS_LATCHED)
@@ -163,7 +177,14 @@ class MissionManager(Node):
     # ------------------------------------------------------------ entradas
 
     def _on_pose(self, drone, msg):
-        self.poses[drone] = (msg, self.get_clock().now())
+        now = self.get_clock().now()
+        self.poses[drone] = (msg, now)
+        t = now.nanoseconds * 1e-9
+        history = self.pose_history.setdefault(drone, deque())
+        history.append((t, shared.pose_to_np(msg.pose)))
+        window = self.get_parameter('pad_window').value
+        while history and history[0][0] < t - window:
+            history.popleft()
 
     def _on_hoop(self, msg):
         self.hoop_pose = msg.pose
@@ -274,7 +295,12 @@ class MissionManager(Node):
         if any(v[2] > shared.GROUND_Z_MAX for v in origins.values()):  # apoyados para planificar
             self._set_state('ESPERANDO_DATOS', 'algún dron no está en el piso')
             return
+        origins, waiting = self._measure_pad_zero()
+        if waiting:
+            self._set_state('ESPERANDO_DATOS', waiting)
+            return
         hoop = shared.hoop_from_pose(self, self.hoop_pose)
+        self._update_geofence(origins, hoop)
         params = shared.read_planner_parameters(self)
         goal = self.goal.current()
         # Se replanifica solo si algo cambió más que la tolerancia: con el ruido del OptiTrack
@@ -296,6 +322,64 @@ class MissionManager(Node):
             self.plan, self.origins, self.invalid_reasons = None, origins, e.reasons
             self._set_state('PLAN_INVALIDO', ' | '.join(e.reasons[:3]))
         self._publish_plan(hoop)
+
+    def _update_geofence(self, origins, hoop):
+        """Con geofence_from_pads, arma el ENTORNO desde los pads de todos los drones y lo publica."""
+        if not shared.param_value(self, 'geofence_from_pads'):
+            return
+        if self._geofence is None:  # el del yaml: de ahí salen los ejes que no se mueven
+            self._geofence = (list(self.get_parameter('geofence_min').value),
+                              list(self.get_parameter('geofence_max').value))
+        # Todos los drones (también los que no vuelan en este nivel): así la caja es la misma
+        # en los tres niveles.
+        pads = [self.pad_zero[d] if d in self.pad_zero else
+                origins[d] if d in origins else shared.pose_to_np(self.poses[d][0].pose)
+                for d in self.drones if d in self.pad_zero or d in origins or d in self.poses]
+        low, high = shared.geofence_from_pads(
+            pads, hoop, float(shared.param_value(self, 'geofence_behind_pads')),
+            [float(v) for v in shared.param_value(self, 'geofence_size')], *self._geofence)
+        current = (list(self.get_parameter('geofence_min').value) +
+                   list(self.get_parameter('geofence_max').value))
+        # Con el ruido del OptiTrack la caja cambia décimas de milímetro en cada ciclo: se
+        # actualiza solo si se movió más de 2 cm.
+        if np.max(np.abs(np.array(current) - np.array(low + high))) < 0.02:
+            return
+        self.set_parameters([Parameter('geofence_min', value=low),
+                             Parameter('geofence_max', value=high)])
+        self.pub_geofence.publish(Float64MultiArray(data=low + high))
+        self.get_logger().info(f'[entorno] x [{low[0]:.2f}, {high[0]:.2f}], '
+                               f'y [{low[1]:.2f}, {high[1]:.2f}], z [{low[2]:.2f}, {high[2]:.2f}]')
+
+    def _measure_pad_zero(self):
+        """El cero de cada dron activo: promedio de sus poses del último pad_window.
+
+        Devuelve ({dron: cero}, None), o (None, motivo) si todavía no se puede medir. Cada cero
+        nuevo se publica en PAD_ZERO_TOPIC y se anota en el log.
+        """
+        min_samples = self.get_parameter('pad_min_samples').value
+        max_std = self.get_parameter('pad_max_std').value
+        zeros = {}
+        for d in self.active_drones:
+            samples = np.array([p for _, p in self.pose_history.get(d, ())])
+            if len(samples) < min_samples:
+                return None, f'midiendo el cero de {d}'
+            spread = float(np.linalg.norm(samples.std(axis=0)))
+            if spread > max_std:
+                return None, f'{d} se está moviendo ({spread * 100:.1f} cm): espero para medir su cero'
+            zeros[d] = samples.mean(axis=0)
+        tol = self.get_parameter('hoop_move_tol').value
+        for d, zero in zeros.items():
+            if d in self.pad_zero and np.linalg.norm(self.pad_zero[d] - zero) <= tol:
+                zeros[d] = self.pad_zero[d]  # el mismo de antes: no cambia con el ruido
+                continue
+            self.pad_zero[d] = zero
+            msg = PointStamped()
+            msg.header.stamp = self.get_clock().now().to_msg()
+            msg.header.frame_id = shared.param_value(self, 'world_frame')
+            msg.point = Point(x=float(zero[0]), y=float(zero[1]), z=float(zero[2]))
+            self.pub_pad_zero[d].publish(msg)
+            self.get_logger().info(f'[cero] {d}: ({zero[0]:.3f}, {zero[1]:.3f}, {zero[2]:.3f})')
+        return zeros, None
 
     def _similar_inputs(self, a, b):
         """¿Mismos datos de planificación, salvo diferencias menores que la tolerancia?"""

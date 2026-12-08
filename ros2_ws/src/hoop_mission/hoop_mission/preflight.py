@@ -12,14 +12,17 @@ archivo que se le pase (`--ros-args --params-file <yaml>`) o los de por defecto,
 Revisa:
   - que llegue la pose de cada dron (todos los de la misión: la seguridad los vigila a todos),
     a qué frecuencia, que estén apoyados y dentro del ENTORNO;
-  - en el lab, que cada dron esté sobre su cero del lab (`/{name}/pad_z0`, a menos de
-    `pad_margin`): si no, lo movieron después de setear el cero y hay que volver a setearlo.
+  - que cada dron esté sobre el cero que midió la misión (`/mission/pad_zero/{name}`, a menos
+    de `pad_margin`). La misión lo mide sola antes de despegar (promedio de 1 s apoyado) y lo
+    vuelve a medir si mueven el dron.
     Sin ese tópico (simulación), solo se revisa que esté apoyado (z < 0,2 m);
   - que llegue la VENTANA y que su normal sea horizontal (si no, `hoop_normal_axis` está mal);
   - que estén los servicios que va a usar la misión (takeoff, land, y según la configuración
     notify_setpoints_stop, go_to y arm);
-  - en el lab, que el gate de cada dron esté abierto (si está cerrado, el dron despega pero no
-    recibe el camino y la seguridad corta enseguida);
+  - en el lab, que el gate de cada dron deje pasar los setpoints. Según la doc del lab, con
+    `enabled: false` (lo normal) la compuerta está desactivada y reenvía todo; con `enabled: true`
+    los descarta si `/{name}/cmd_mute` está en true (el dron despega pero no recibe el camino y la
+    seguridad corta enseguida);
   - que corran mission_manager y safety (por sus servicios: `ros2 node list` no anda contra los
     nodos del lab, que son de otra versión de ROS) y que el plan esté listo.
 Sale con código 1 si algo falla. [AVISO] no impide volar: es para mirarlo.
@@ -30,12 +33,12 @@ import time
 import numpy as np
 import rclpy
 from crazyflie_interfaces.srv import Arm, GoTo, Land, NotifySetpointsStop, Takeoff
-from geometry_msgs.msg import PointStamped, PoseStamped
+from geometry_msgs.msg import PointStamped
 from rcl_interfaces.msg import ParameterType
 from rcl_interfaces.srv import GetParameters
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
 from hoop_mission import shared
@@ -64,16 +67,18 @@ class Preflight(Node):
         super().__init__('preflight')
         shared.declare_mission_parameters(self)
         shared.declare_planner_parameters(self)
+        shared.follow_mission_geofence(self)  # el ENTORNO que arma la misión desde los pads
         for name, value in FOLLOWER_PARAMETERS.items():
             self.declare_parameter(name, value)
         self.declare_parameter('listen_duration', 4.0)  # cuánto se escucha [s]
         self.declare_parameter('pose_rate_min', 50.0)  # frecuencia mínima aceptable [Hz]
         self.declare_parameter('mission_node', '/mission_manager')
         self.declare_parameter('gate_node', '/cmd_gate_{name}')  # vacío = no revisar el gate
-        # Cero del lab de cada dron (lo guarda su nodo pad_z0 cuando se lo pide. No se actualiza
-        # solo si después mueven el dron). Vacío = no revisarlo.
-        self.declare_parameter('pad_topic', '/{name}/pad_z0')
-        self.declare_parameter('pad_margin', 0.05)     # [m] distancia aceptable al cero del lab
+        self.declare_parameter('mute_topic', '/{name}/cmd_mute')  # con el gate activado, true descarta
+        # Cero de cada dron, el que midió la misión antes de despegar. Vacío = no revisarlo.
+        # (El del lab es /{name}/pad_z0: lo calcula su nodo una sola vez y no se actualiza.)
+        self.declare_parameter('pad_topic', shared.PAD_ZERO_TOPIC)
+        self.declare_parameter('pad_margin', 0.05)     # [m] distancia aceptable al cero
         self.params_from_mission = self._copy_mission_parameters()
 
         self.drones = list(shared.param_value(self, 'drones'))
@@ -82,22 +87,17 @@ class Preflight(Node):
         self.hoop_poses = []
         self.mission_state = None
         self.active_drones = None
-        self.pad_zeros = {}  # dron -> cero del lab (np.array), si llegó
+        self.pad_zeros = {}  # dron -> cero que midió la misión (np.array), si llegó
         if self.get_parameter('pad_topic').value:
             for d in self.drones:
-                # El lab lo publica una vez y lo guarda (reliable + transient local).
+                # La misión lo publica cuando lo mide y lo guarda (reliable + transient local).
                 self.create_subscription(
                     PointStamped, shared.topic(self, 'pad_topic', d),
                     lambda m, d=d: self.pad_zeros.__setitem__(
                         d, np.array([m.point.x, m.point.y, m.point.z])), shared.QOS_LATCHED)
-        for d in self.drones:
-            self.create_subscription(PoseStamped, shared.topic(self, 'pose_topic', d),
-                                     lambda m, d=d: self._pose(d, m), shared.QOS_POSES)
-
-        
-        self.create_subscription(PoseStamped, shared.param_value(self, 'hoop_topic'),
-                                 lambda m: self.hoop_poses.append((time.monotonic(), m.pose)),
-                                 shared.QOS_POSES)
+        self.mocap = shared.MocapInput(
+            self, self.drones, on_drone=self._pose,
+            on_hoop=lambda m, source: self.hoop_poses.append((time.monotonic(), m.pose, source)))
         self.create_subscription(String, shared.STATE_TOPIC,
                                  lambda m: setattr(self, 'mission_state', m.data), shared.QOS_LATCHED)
         self.create_subscription(
@@ -118,6 +118,12 @@ class Preflight(Node):
         self.gates = {d: (gate.format(name=d), self.create_client(
             GetParameters, gate.format(name=d) + '/get_parameters'))
             for d in self.drones} if gate else {}
+        self.mutes = {}  # dron -> último valor de cmd_mute
+        if gate:
+            for d in self.drones:
+                self.create_subscription(
+                    Bool, self.get_parameter('mute_topic').value.format(name=d),
+                    lambda m, d=d: self.mutes.__setitem__(d, m.data), shared.QOS_LATCHED)
         
         self.mission_nodes = {'mission_manager': self.create_client(Trigger, '/mission/start'),
                       'safety': self.create_client(Trigger, '/safety/abort')}
@@ -150,7 +156,7 @@ class Preflight(Node):
         self.poses[d] = m.pose
 
     def read_gate(self, d):
-        """True/False si el gate está abierto/cerrado; None si no hay gate (simulación)."""
+        """El parámetro `enabled` del gate (True/False); None si no hay gate (simulación)."""
         name, cli = self.gates[d]
         if not cli.service_is_ready():
             return None
@@ -204,8 +210,11 @@ def check_drones(node, report, geofence, grounded):
         topic = shared.topic(node, 'pose_topic', d)
         times = node.arrival_times[d]
         if len(times) < 2:
-            report.add(False, f'pose de {d}', f'no llega nada por {topic}')
+            backup = f' ni por {node.mocap.array_topic}' if node.mocap.array_topic else ''
+            report.add(False, f'pose de {d}', f'no llega nada por {topic}{backup}')
             continue
+        if d not in node.mocap.last_direct:  # llegó solo por el respaldo
+            topic = f'{node.mocap.array_topic} ({topic} no publica)'
         rate = (len(times) - 1) / (times[-1] - times[0])
         max_gap = max(np.diff(times))
         position = shared.pose_to_np(node.poses[d])
@@ -218,31 +227,33 @@ def check_drones(node, report, geofence, grounded):
 
 
 def check_on_ground(node, report, d, position):
-    """Con el cero del lab: ¿está apoyado donde se seteó? Sin él (simulación): ¿está en el piso?"""
+    """Con el cero de la misión: ¿está apoyado donde se midió? Sin él: ¿está en el piso?"""
     pad_topic = shared.topic(node, 'pad_topic', d) if node.get_parameter('pad_topic').value else ''
     if d not in node.pad_zeros:
         report.add(position[2] < shared.GROUND_Z_MAX, f'{d} en el piso',
                    f'z = {position[2]:.3f} m' +
-                   (f' (sin cero del lab: no llega {pad_topic})' if pad_topic else ''))
+                   (f' (la misión todavía no midió el cero: no llega {pad_topic})'
+                    if pad_topic else ''))
         return
-    # Si no está sobre el cero, lo movieron (o está levantado) y el cero quedó viejo: el juez
-    # mediría las alturas mal.
+    # Si no está sobre el cero, lo están moviendo o está levantado: la misión lo vuelve a medir
+    # cuando quede quieto en el piso.
     dist = float(np.linalg.norm(position - node.pad_zeros[d]))
     margin = node.get_parameter('pad_margin').value
-    where = f'a {dist * 100:.1f} cm del cero del lab ({pad_topic})'
+    where = f'a {dist * 100:.1f} cm de su cero ({pad_topic})'
     if position[2] >= shared.GROUND_Z_MAX:  # levantado: la misión no planifica así
         report.add(False, f'{d} en su pad', f'no está apoyado (z = {position[2]:.2f} m), {where}')
     else:
         report.add(dist <= margin or None, f'{d} en su pad',
-                   where + ('' if dist <= margin else ': si lo movieron, volver a setear el cero'))
+                   where + ('' if dist <= margin else ': lo movieron; esperar a que la misión '
+                                                         'mida el cero de nuevo'))
 
 def check_hoop(node, report, geofence):
     """VENTANA: llega, normal horizontal, dentro del ENTORNO y quieta. Devuelve el Hoop (o None)."""
-    topic = shared.param_value(node, 'hoop_topic')
     if not node.hoop_poses:
-        report.add(False, 'VENTANA', f'no llega nada por {topic}')
+        topics = shared.hoop_topic_variants(shared.param_value(node, 'hoop_topic'))
+        report.add(False, 'VENTANA', 'no llega nada por ' + ' ni por '.join(topics))
         return None
-    pose = node.hoop_poses[-1][1]
+    _, pose, topic = node.hoop_poses[-1]
     q = (pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w)
     normal_3d = rotate(q, AXES[shared.param_value(node, 'hoop_normal_axis')])
     hoop = shared.hoop_from_pose(node, pose)
@@ -255,7 +266,7 @@ def check_hoop(node, report, geofence):
                (': ¿hoop_normal_axis es el eje correcto?' if tilted else ''))
     report.add(inside(center, geofence) or None, 'VENTANA dentro del ENTORNO',
                f'en {np.round(center, 2).tolist()}')
-    moved = max(np.linalg.norm(shared.pose_to_np(p) - center) for _, p in node.hoop_poses)
+    moved = max(np.linalg.norm(shared.pose_to_np(p) - center) for _, p, _ in node.hoop_poses)
     report.add(moved < 0.02 or None, 'VENTANA quieta', f'se movió {moved * 100:.1f} cm')
     return hoop
 
@@ -269,7 +280,7 @@ def check_goal(node, report):
     report.add(True, 'OBJETIVO', f'{goal} {source}')
 
 def check_services(node, report):
-    """Los servicios de cada dron que va a usar la misión, y (en el lab) que el gate esté abierto."""
+    """Los servicios de cada dron que va a usar la misión, y (en el lab) que el gate deje pasar."""
     mode = node.get_parameter('follower_mode').value
     required = ['takeoff', 'land'] + (['go_to'] if mode == 'go_to' else ['notify_setpoints_stop'])
     if node.get_parameter('arm_before_takeoff').value:
@@ -279,14 +290,20 @@ def check_services(node, report):
         report.add(not missing, f'servicios de {d}', ', '.join(required) if not missing else
                    'faltan ' + ', '.join(node.drone_services[d][s][0] for s in missing))
         if node.gates and mode == 'full_state':
-            is_open = node.read_gate(d)
-            if is_open is None:
+            enabled = node.read_gate(d)
+            mute = node.mutes.get(d)
+            if enabled is None:
                 report.add(None, f'gate de {d}',
                            f'no hay {node.gates[d][0]} (en simulación no existe)')
+            elif not enabled:
+                report.add(True, f'gate de {d}', 'desactivado: reenvía todos los comandos')
+            elif mute is None:
+                report.add(None, f'gate de {d}', 'activado y no llegó cmd_mute: si está en true, '
+                           'descarta los setpoints')
             else:
-                report.add(is_open, f'gate de {d}', 'abierto' if is_open else
-                           'CERRADO: pedirle al lab que lo abra (si no, la seguridad corta al '
-                           'despegar)')
+                report.add(not mute, f'gate de {d}', 'activado, sin silenciar' if not mute else
+                           'activado y SILENCIADO (cmd_mute = true): descarta los setpoints; '
+                           'pedirle al lab que lo libere (si no, la seguridad corta al despegar)')
 
 def check_mission(node, report, params, hoop):
     """Que corran mission_manager y safety, y el plan: el de la misión, o uno hecho acá si no está."""

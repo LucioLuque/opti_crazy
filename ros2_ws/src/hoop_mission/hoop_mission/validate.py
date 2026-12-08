@@ -34,7 +34,8 @@ from rosidl_runtime_py.utilities import get_message
 
 from hoop_mission.geometry import hoop_normal
 from hoop_mission.planner import Params, below_another
-from hoop_mission.shared import ACTIVE_DRONES_TOPIC, FORMATION_STATES, STATE_TOPIC, state_name
+from hoop_mission.shared import (ACTIVE_DRONES_TOPIC, FORMATION_STATES, GEOFENCE_TOPIC,
+                                 STATE_TOPIC, hoop_topic_variants, state_name)
 
 EMERGENCY_TOPIC = '/mission/emergency'
 # Nombres de esos tópicos en los bags de antes del 06/12.
@@ -102,6 +103,9 @@ def parse_args(argv):
     ap.add_argument('--drones', default='', help='por defecto, los que aparecen en el bag')
     ap.add_argument('--pose-topic', default='/vrpn_mocap/{name}/pose')
     ap.add_argument('--hoop-topic', default='/vrpn_mocap/ventana1/pose')
+    ap.add_argument('--poses-array-topic', default='/poses',
+                    help='respaldo: si en el bag faltan las poses de un dron o la VENTANA, se toman '
+                         'de este NamedPoseArray (vacío = sin respaldo)')
     ap.add_argument('--hoop-normal-axis', default='x')
     ap.add_argument('--hoop-radius', type=float, default=0.3)
     ap.add_argument('--goal', type=float, nargs=3, default=[0.0, 1.5, 1.0])
@@ -143,6 +147,35 @@ def find_drones(args, types):
     return drones
 
 
+def use_poses_array(args, types, drones, pose_topics, data):
+    """Completa con `--poses-array-topic` (/poses) las poses que faltan en el bag.
+
+    Un NamedPose tiene `.pose` como un PoseStamped, así que se usa tal cual.
+    """
+    missing = [d for d in drones if not data[pose_topics[d]]]
+    hoop_topics = hoop_topic_variants(args.hoop_topic)
+    hoop_name = hoop_topics[0].split('/')[-2].lower() if len(hoop_topics) > 1 else None
+    need_hoop = not data[args.hoop_topic] and hoop_name
+    if not args.poses_array_topic or args.poses_array_topic not in types or \
+            not (missing or need_hoop):
+        return
+    array, _ = read_bag(args.bag, [args.poses_array_topic])
+    by_name = {}
+    for t, msg in array[args.poses_array_topic]:
+        for named in msg.poses:
+            by_name.setdefault(named.name.lower(), []).append((t, named))
+    used = []
+    for d in missing:
+        if by_name.get(d.lower()):
+            data[pose_topics[d]] = by_name[d.lower()]
+            used.append(d)
+    if need_hoop and by_name.get(hoop_name):
+        data[args.hoop_topic] = by_name[hoop_name]
+        used.append('VENTANA')
+    if used:
+        print(f'Tomado de {args.poses_array_topic}: {", ".join(used)}')
+
+
 def split_levels(states):
     """[(número, total, drones, t_inicio)] según el texto del estado ('[nivel 2/3: cf1,cf2]')."""
     levels = []
@@ -156,13 +189,21 @@ def split_levels(states):
 def main(argv=None):
     args = parse_args(argv)
     _, types = read_bag(args.bag, [])
+    # La VENTANA con cualquiera de sus nombres (ventana1 / Ventana1): la primera que esté en el bag.
+    args.hoop_topic = next((t for t in hoop_topic_variants(args.hoop_topic) if t in types),
+                           args.hoop_topic)
     drones = find_drones(args, types)
     pose_topics = {d: args.pose_topic.format(name=d) for d in drones}
     data, _ = read_bag(args.bag, list(pose_topics.values()) +
                        [args.hoop_topic, STATE_TOPIC, OLD_STATE_TOPIC, EMERGENCY_TOPIC,
-                        OLD_EMERGENCY_TOPIC, args.goal_topic, OLD_GOAL_TOPIC])
+                        OLD_EMERGENCY_TOPIC, args.goal_topic, OLD_GOAL_TOPIC, GEOFENCE_TOPIC])
+    if data[GEOFENCE_TOPIC]:  # la misión armó el ENTORNO desde los pads: se valida contra ese
+        box = list(data[GEOFENCE_TOPIC][-1][1].data)
+        args.geofence_min, args.geofence_max = box[:3], box[3:6]
+        print(f'ENTORNO de la misión ({GEOFENCE_TOPIC}): {box[:3]} a {box[3:6]}')
     print(f'Bag: {args.bag}')
     print(f'Drones: {", ".join(drones)}')
+    use_poses_array(args, types, drones, pose_topics, data)
     if not drones or any(not data[pose_topics[d]] for d in drones):
         print('Faltan poses de los drones en el bag.')
         return 1

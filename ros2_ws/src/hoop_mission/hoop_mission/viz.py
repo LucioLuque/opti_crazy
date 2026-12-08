@@ -16,7 +16,6 @@ import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
-from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from std_msgs.msg import String
 from visualization_msgs.msg import Marker, MarkerArray
@@ -36,6 +35,7 @@ class Viz(Node):
         super().__init__('viz')
         shared.declare_mission_parameters(self)
         shared.declare_planner_parameters(self)  # ENTORNO y espesor de la PARED
+        shared.follow_mission_geofence(self)  # el ENTORNO que arma la misión desde los pads
         self.declare_parameter('wall_width', 4.0)
         self.declare_parameter('wall_height', 2.0)
 
@@ -44,12 +44,10 @@ class Viz(Node):
         self.mission_state = ''
         self.active_drones = None  # drones del nivel actual (None: todos)
         self.emergency = ''
-        for d in shared.param_value(self, 'drones'):
-            self.create_subscription(PoseStamped, shared.topic(self, 'pose_topic', d),
-                                     lambda m, d=d: self.drone_poses.__setitem__(d, m.pose),
-                                     shared.QOS_POSES)
-        self.create_subscription(PoseStamped, shared.param_value(self, 'hoop_topic'),
-                                 lambda m: setattr(self, 'hoop_pose', m.pose), shared.QOS_POSES)
+        self.mocap = shared.MocapInput(
+            self, shared.param_value(self, 'drones'),
+            on_drone=lambda d, m: self.drone_poses.__setitem__(d, m.pose),
+            on_hoop=lambda m, _source: setattr(self, 'hoop_pose', m.pose))
         self.create_subscription(String, shared.STATE_TOPIC,
                                  lambda m: setattr(self, 'mission_state', m.data),
                                  shared.QOS_LATCHED)

@@ -27,3 +27,7 @@ resultados/*/
 
 # Material del traspaso y doc del lab (tiene credenciales): no se versiona
 notas_traspaso/
+
+# Logs de la misión en el lab (lab.launch.py log_dir)
+logs_lab/
+bags_crudos/

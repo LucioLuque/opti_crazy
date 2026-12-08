@@ -28,7 +28,6 @@ from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
 from crazyflie_interfaces.msg import FullState
 from crazyflie_interfaces.srv import Land, NotifySetpointsStop
-from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
@@ -46,6 +45,7 @@ class Safety(Node):
         super().__init__('safety')
         shared.declare_mission_parameters(self)
         shared.declare_planner_parameters(self)  # ENTORNO, espesor de la PARED, drone_radius
+        shared.follow_mission_geofence(self)  # el ENTORNO que arma la misión desde los pads
         self.declare_parameter('pose_timeout', 0.2)    # [s]
         self.declare_parameter('min_distance', 0.15)   # [m]
         self.declare_parameter('airborne_z', 0.15)     # por encima de esto, el dron está volando [m]
@@ -69,11 +69,8 @@ class Safety(Node):
         self.setpoints = {}        # dron -> (np.array, instante) del último cmd_full_state
         self.deviation_since = {}  # dron -> desde cuándo está lejos de su setpoint
 
-        for d in self.drones:
-            self.create_subscription(PoseStamped, shared.topic(self, 'pose_topic', d),
-                                     lambda m, d=d: self._on_pose(d, m), shared.QOS_POSES)
-        self.create_subscription(PoseStamped, shared.param_value(self, 'hoop_topic'),
-                                 self._on_hoop, shared.QOS_POSES)
+        self.mocap = shared.MocapInput(self, self.drones, on_drone=self._on_pose,
+                                       on_hoop=lambda m, _source: self._on_hoop(m))
         self.create_subscription(
             String, shared.STATE_TOPIC,
             lambda m: setattr(self, 'mission_state', shared.state_name(m.data)),

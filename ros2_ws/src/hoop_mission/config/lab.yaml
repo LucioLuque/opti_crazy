@@ -11,7 +11,7 @@
     pose_topic: /vrpn_mocap/{name}/pose   # OptiTrack del lab (PoseStamped, 120 Hz)
    
     hoop_topic: /vrpn_mocap/ventana1/pose # ventana del lab (con virtual_hoop:=true se usa la virtual)
-    hoop_normal_axis: x                   # eje de R_v normal a la PARED
+    hoop_normal_axis: x                   # eje de R_v normal a la PARED (el juez del lab usa x)
     hoop_radius: 0.2286                   # r_v [m]: radio de la ventana en metros
     # OBJETIVO [m] por defecto (con virtual_goal:=true es donde arranca la esfera; se
     # arrastra en RViz). Del otro lado de la rueda tal como estaba el 04/12 (centro en
@@ -23,6 +23,13 @@
     srv_prefix: /{name}                   # takeoff, land, go_to, notify_setpoints_stop
     cmd_full_state_topic: /{name}/cmd_full_state   # pasa por el gate del lab (cmd_gate_{name})
     emergency_topic: /mission/emergency
+
+    # ENTORNO de 4 x 4 x 2 m armado desde los pads: sobre el eje que cruza la VENTANA, el borde
+    # del lado de los drones queda 0,3 m detrás del pad más alejado (la misión lo publica en
+    # /mission/geofence y lo anota en el log como [entorno]).
+    geofence_from_pads: true
+    geofence_behind_pads: 0.3
+    geofence_size: [4.0, 4.0, 2.0]
 
     # --- Valores de la consigna (planner.py, Params): pisar si los cambian
     # geofence_min: [-2.0, -2.0, 0.0]

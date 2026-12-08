@@ -56,6 +56,7 @@ class VirtualScene(Node):
         super().__init__('virtual_scene')
         shared.declare_mission_parameters(self)
         shared.declare_planner_parameters(self)
+        shared.follow_mission_geofence(self)  # el ENTORNO que arma la misión desde los pads
         self.declare_parameter('mode', 'manual')         # manual | random
         self.declare_parameter('seed', 0)                # 0 = distinto cada vez
         self.declare_parameter('rate', 50.0)             # publicación de la VENTANA [Hz]
@@ -83,6 +84,11 @@ class VirtualScene(Node):
         self.declare_parameter('publish_goal', True)
         # El OBJETIVO arranca en el parámetro `goal` en vez de goal_x/y/z (en el lab).
         self.declare_parameter('goal_from_param', False)
+        # Con la VENTANA real (publish_hoop false): al verla por primera vez, el OBJETIVO se pone
+        # esta distancia detrás de ella, del lado contrario a los drones y a la altura de su
+        # centro. 0 = no (queda donde diga goal / goal_x,y,z).
+        self.declare_parameter('goal_behind_hoop', 0.0)  # [m]
+        self._goal_placed = False
         self.with_hoop = self.get_parameter('publish_hoop').value
         self.with_goal = self.get_parameter('publish_goal').value
         if self.get_parameter('goal_from_param').value:
@@ -108,9 +114,11 @@ class VirtualScene(Node):
         if self.with_goal and shared.param_value(self, 'goal_topic'):
             self.pub_goal = self.create_publisher(
                 PoseStamped, shared.param_value(self, 'goal_topic'), shared.QOS_LATCHED)
-        for d in shared.param_value(self, 'drones'):
-            self.create_subscription(PoseStamped, shared.topic(self, 'pose_topic', d),
-                                     lambda m, d=d: self._on_pose(d, m), shared.QOS_POSES)
+        place_goal = (self.with_goal and not self.with_hoop and
+                      self.get_parameter('goal_behind_hoop').value > 0)
+        self.mocap = shared.MocapInput(
+            self, shared.param_value(self, 'drones'), on_drone=self._on_pose,
+            on_hoop=(lambda m, _source: self._place_goal_behind(m)) if place_goal else None)
         self.create_subscription(String, shared.STATE_TOPIC, self._on_state, shared.QOS_LATCHED)
 
         self.server = InteractiveMarkerServer(self, 'virtual_scene')
@@ -127,6 +135,23 @@ class VirtualScene(Node):
         q = shared.pose_to_np(msg.pose)
         if q[2] < shared.GROUND_Z_MAX:
             self.origins[drone] = q
+
+    def _place_goal_behind(self, msg):
+        """Una sola vez: el OBJETIVO detrás de la VENTANA real, del lado contrario a los drones."""
+        if self._goal_placed or not self.origins:
+            return
+        hoop = shared.hoop_from_pose(self, msg.pose)
+        center, normal = np.asarray(hoop.center, dtype=float), np.asarray(hoop.normal, dtype=float)
+        pads = np.mean(list(self.origins.values()), axis=0)
+        side = 1.0 if np.dot(pads - center, normal) >= 0 else -1.0  # lado de los drones
+        goal = center - side * float(self.get_parameter('goal_behind_hoop').value) * normal
+        goal[2] = max(float(center[2]), float(self.get_parameter('min_flight_z').value))
+        self._goal_placed = True
+        self.set_parameters([Parameter('goal_x', value=float(goal[0])),
+                             Parameter('goal_y', value=float(goal[1])),
+                             Parameter('goal_z', value=float(goal[2]))])
+        self.get_logger().info(f'OBJETIVO detrás de la VENTANA: {np.round(goal, 2).tolist()} '
+                               '(se puede arrastrar en RViz)')
 
     def _on_state(self, msg):
         previous, self.mission_state = self.mission_state, shared.state_name(msg.data)

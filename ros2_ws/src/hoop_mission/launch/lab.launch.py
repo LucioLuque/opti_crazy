@@ -21,7 +21,9 @@ La misión arranca con: ros2 service call /mission/start std_srvs/srv/Trigger (c
 niveles siguientes arrancan solos; con wait_start_between_levels:=true, cada uno espera su start)
 """
 import os
+from datetime import datetime
 
+import launch.logging
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
@@ -43,6 +45,16 @@ def nodes(context):
     arg = lambda name: LaunchConfiguration(name).perform(context)  # noqa: E731 valor de un argumento
 
     drones = [d.strip() for d in arg('drones').split(',') if d.strip()]  # ["cf1", "cf2", "cf3"]
+    # Log de la misión y de la seguridad también en archivos: <log_dir>/<fecha_hora>/
+    # (mission_manager-*-stdout.log, safety-*-stdout.log). Vacío = solo en pantalla.
+    output = 'screen'
+    if arg('log_dir'):
+        folder = os.path.join(os.path.abspath(arg('log_dir')),
+                              datetime.now().strftime('%Y-%m-%d_%H-%M-%S'))
+        os.makedirs(folder, exist_ok=True)
+        launch.logging.launch_config.log_dir = folder
+        output = 'full'  # pantalla + launch.log + un archivo por nodo en folder
+        print(f'Log de la misión y la seguridad en {folder}')
     virtual_hoop = arg('virtual_hoop').lower() == 'true'
     virtual_goal = arg('virtual_goal').lower() == 'true'
 
@@ -66,13 +78,15 @@ def nodes(context):
                              parameters=common + [{'mode': 'manual',
                                                    'publish_hoop': virtual_hoop,
                                                    'publish_goal': virtual_goal,
-                                                   'goal_from_param': True}],
+                                                   'goal_from_param': True,
+                                                   'goal_behind_hoop': 0.0 if virtual_hoop
+                                                   else float(arg('goal_behind_hoop'))}],
                              output='screen'))
     return launched + [
         Node(package='hoop_mission', executable='mission_manager', name='mission_manager',
-             parameters=common + [mission], output='screen', emulate_tty=True),
+             parameters=common + [mission], output=output, emulate_tty=True),
         Node(package='hoop_mission', executable='safety', name='safety',
-             parameters=common, output='screen', emulate_tty=True),
+             parameters=common, output=output, emulate_tty=True),
         Node(package='hoop_mission', executable='viz', name='viz',
              parameters=common, output='screen'),
         Node(package='rviz2', executable='rviz2', name='rviz2',
@@ -95,5 +109,8 @@ def generate_launch_description():
         DeclareLaunchArgument('virtual_hoop', default_value='false'),
         DeclareLaunchArgument('virtual_goal', default_value='false'),
         DeclareLaunchArgument('rviz', default_value='true'),
+        # Con la VENTANA real y el OBJETIVO virtual: dónde arranca el OBJETIVO [m detrás de ella].
+        DeclareLaunchArgument('goal_behind_hoop', default_value='0.8'),
+        DeclareLaunchArgument('log_dir', default_value='logs_lab'),
         OpaqueFunction(function=nodes),
     ])
