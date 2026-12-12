@@ -33,7 +33,9 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 # Imperfecciones de la realidad para probar robustez. 'lab' es lo que esperamos del
-# laboratorio según los bags; 'hard', bastante peor. Ver fake_mocap.py, radio.py y
+# laboratorio según los bags; 'hard', bastante peor. 'lab' se comparó el 08/12 con los bags del
+# 04/12 y del 07/12: tiene que dar igual o peor que el lab en todo (atraso, temblor, sesgo,
+# error en movimiento, cortes del OptiTrack). Ver fake_mocap.py, radio.py y
 # sim_server.py.
 REALISM = {
     'lab': {
@@ -41,14 +43,16 @@ REALISM = {
                   'outage_period': 30.0, 'outage_duration': 0.1},
         'radio': {'latency': 0.015, 'jitter': 0.03, 'drop_prob': 0.02,
                   'outage_period': 20.0, 'outage_duration': 0.3},
-        'sim': {'lag': 0.15, 'disturbance': 0.01, 'watchdog': True},
+        'sim': {'lag': 0.12, 'disturbance': 0.016, 'sag': 0.025, 'drift': 0.07, 'drift_tau': 10.0,
+                'watchdog': True},
     },
     'hard': {
         'mocap': {'noise_std': 0.003, 'latency': 0.02, 'drop_prob': 0.05,
                   'outage_period': 20.0, 'outage_duration': 0.15},
         'radio': {'latency': 0.05, 'jitter': 0.1, 'drop_prob': 0.1,
                   'outage_period': 10.0, 'outage_duration': 0.7},
-        'sim': {'lag': 0.3, 'disturbance': 0.03, 'watchdog': True},
+        'sim': {'lag': 0.3, 'disturbance': 0.03, 'sag': 0.03, 'drift': 0.09, 'drift_tau': 12.0,
+                'watchdog': True},
     },
 }
 
@@ -71,10 +75,21 @@ def check_not_on_lab_network():
 
 
 def parse_levels(levels_arg, drones):
-    """Niveles: 'auto' (cf1, después cf1,cf2, después todos) o a mano, separados por ';'
-    (ej. 'cf1;cf1,cf2'). Vacío = una sola misión con todos."""
+    """Niveles: 'auto' (cf1, después cf2,cf3, después todos) o a mano, separados por ';'
+    (ej. 'cf1;cf2,cf3'). Vacío = una sola misión con todos.
+
+    En 'auto', el nivel k vuela con los k drones que menos volaron hasta ahí (a igualdad, en el
+    orden de `drones`), así se reparte la batería: con 3 drones el nivel 2 es cf2,cf3 y no cf1,cf2."""
     if levels_arg == 'auto':
-        return [','.join(drones[:k]) for k in range(1, len(drones) + 1)]
+        flights = {d: 0 for d in drones}
+        levels = []
+        for k in range(1, len(drones) + 1):
+            chosen = sorted(drones, key=lambda d: (flights[d], drones.index(d)))[:k]
+            chosen.sort(key=drones.index)
+            for d in chosen:
+                flights[d] += 1
+            levels.append(','.join(chosen))
+        return levels
     return [level for level in levels_arg.split(';') if level.strip()]
 
 
@@ -91,6 +106,16 @@ def nodes(context):
         crazyflies = yaml.safe_load(f)
     for name, robot in crazyflies['robots'].items():
         robot['enabled'] = name in drones
+    # Yaw de los drones apoyados [°]: un valor para todos o uno por dron (en el orden de
+    # `drones`), p. ej. 180 o 180,0,90. Vacío = lo del yaml (0 si no dice nada).
+    if arg('initial_yaw'):
+        yaws = [float(v) for v in arg('initial_yaw').split(',')]
+        if len(yaws) == 1:
+            yaws *= len(drones)
+        if len(yaws) != len(drones):
+            raise RuntimeError(f'initial_yaw: {len(yaws)} valores para {len(drones)} drones')
+        for name, yaw in zip(drones, yaws):
+            crazyflies['robots'][name]['initial_yaw_deg'] = yaw
     missing = set(drones) - set(crazyflies['robots'])
     if missing:
         raise RuntimeError(f'drones que no están en {arg("crazyflies_yaml")}: {sorted(missing)}')
@@ -113,6 +138,12 @@ def nodes(context):
         server['robot_description'] = f.read()
 
     common = [arg('params'), {'use_sim_time': True, 'drones': drones}]
+    # Formación que gira en cada viaje [°] (0 = no gira). Vacío: lo que diga el yaml.
+    if arg('formation_spin_deg'):
+        common.append({'formation_spin_deg': float(arg('formation_spin_deg'))})
+    # Corrección del corrimiento de cada dron con la pose (true/false). Vacío: lo que diga el yaml.
+    if arg('offset_correction'):
+        common.append({'offset_correction': arg('offset_correction').lower() == 'true'})
     # Con radio imperfecta, la misión y la seguridad le hablan al nodo radio, que reenvía.
     via_radio = {'srv_prefix': '/radio/{name}',
                  'cmd_full_state_topic': '/radio/{name}/cmd_full_state'} if realism else {}
@@ -168,6 +199,9 @@ def generate_launch_description():
         DeclareLaunchArgument('move_hoop', default_value='0.0'),
         DeclareLaunchArgument('level_pause', default_value='2.0'),
         DeclareLaunchArgument('wait_start_between_levels', default_value='false'),
+        DeclareLaunchArgument('formation_spin_deg', default_value=''),
+        DeclareLaunchArgument('offset_correction', default_value=''),
+        DeclareLaunchArgument('initial_yaw', default_value=''),
         DeclareLaunchArgument('crazyflies_yaml',
                               default_value=os.path.join(share, 'config', 'crazyflies_sim.yaml')),
         DeclareLaunchArgument('server_yaml',

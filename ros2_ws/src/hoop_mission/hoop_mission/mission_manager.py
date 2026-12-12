@@ -16,13 +16,13 @@ VENTANA y OBJETIVO que cambian en vuelo, si `replan` está activo:
   - si no hay plan seguro, los drones esperan quietos en el aire (ESPERANDO_PLAN) y se vuelve
     a intentar cada `replan_retry` segundos (si la VENTANA vuelve, se sigue con el plan viejo).
 
-Secuencia de niveles: con `levels` (por ejemplo ['cf1', 'cf1,cf2',
+Secuencia de niveles: con `levels` (por ejemplo ['cf1', 'cf2,cf3',
 'cf1,cf2,cf3']) se hacen los niveles uno detrás del otro: cuando aterrizan los de un nivel se
 espera `level_pause` segundos (ahí pueden mover la VENTANA), se vuelve a planificar con lo que
 haya en ese momento y arranca el siguiente nivel, solo o con /mission/start
 (`wait_start_between_levels`). Los drones que no vuelan en un nivel quedan apoyados.
 Cada paso del plan se ejecuta así:
-  - ARMAR (si `arm_before_takeoff`, activado por defecto): antes de despegar se arma cada dron
+  - ARMAR_MOTORES (si `arm_before_takeoff`, activado por defecto): antes de despegar se arma cada dron
     del nivel con el servicio `arm` y se espera `arm_delay` segundos. En el lab hace falta; en la
     simulación el servicio lo ofrece sim_server y no hace nada.
   - DESPEGAR y ATERRIZAR: con los comandos de alto nivel `takeoff` y `land`.
@@ -31,9 +31,12 @@ Cada paso del plan se ejecuta así:
                   grado 7) a `stream_rate` Hz y se manda con cmd_full_state. Es el modo principal.
       go_to:      una orden go_to por tramo; el dron calcula la curva solo. Respaldo por si la
                   radio del lab no aguanta el streaming.
-El control no usa la pose de los drones (lazo abierto). La pose la vigila el nodo de seguridad;
-si publica una emergencia, este nodo deja de mandar comandos en el acto.
+El camino no se corrige según la pose (lazo abierto), salvo el corrimiento fijo de cada dron si
+`offset_correction` está activo (ver offset.py): se mide con los drones quietos y se suma a los
+setpoints. La pose la vigila el nodo de seguridad; si publica una emergencia, este nodo deja de
+mandar comandos en el acto.
 """
+import math
 from collections import deque
 
 import numpy as np
@@ -41,7 +44,7 @@ import rclpy
 import rclpy.duration
 from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
-from crazyflie_interfaces.msg import FullState
+from crazyflie_interfaces.msg import FullState, Status
 from crazyflie_interfaces.srv import Arm, GoTo, Land, NotifySetpointsStop, Takeoff
 from geometry_msgs.msg import Point, PointStamped
 from rclpy.node import Node
@@ -51,17 +54,21 @@ from std_srvs.srv import Trigger
 from visualization_msgs.msg import MarkerArray
 
 from hoop_mission import shared, viz_markers
+from hoop_mission.offset import OffsetCorrection
 from hoop_mission.geometry import yaw_quaternion
 from hoop_mission.planner import (WAIT_HOOP, GOTO, HOVER, LAND, TAKEOFF, Step, Plan,
-                                  InvalidPlan, Planner, sample)
+                                  InvalidPlan, Planner, sample_step)
+
 
 def duration_msg(seconds):
     """Segundos (float) -> builtin_interfaces/Duration, para los servicios de los drones."""
     sec = int(seconds)
     return Duration(sec=sec, nanosec=int((seconds - sec) * 1e9))
 
+
 def seconds_since(node, t):
     return (node.get_clock().now() - t).nanoseconds * 1e-9
+
 
 class MissionManager(Node):
 
@@ -91,6 +98,33 @@ class MissionManager(Node):
         # Armar los drones del nivel antes de despegar (servicio /{name}/arm del lab).
         self.declare_parameter('arm_before_takeoff', True)
         self.declare_parameter('arm_delay', 1.0)               # [s] entre arm y takeoff
+        # Yaw con el que vuelan todos [°]. El takeoff y el land del crazyswarm2 llevan el yaw a 0;
+        # con otro valor, el dron gira al empezar los setpoints y otra vez al aterrizar.
+        self.declare_parameter('flight_yaw_deg', 0.0)
+        # Pausa entre el último setpoint y el notify_setpoints_stop del aterrizaje [s]. Si un
+        # setpoint llega al dron después del notify, el firmware le vuelve a dar prioridad al
+        # streaming, ignora el land y a los 2 s corta motores: el dron cae y queda bloqueado
+        # ("free falling", "Locked, reboot required"; lab, 10/12).
+        self.declare_parameter('land_notify_delay', 0.3)
+        # Cuánto sigue valiendo el último setpoint después del notify [ms]: el dron se queda
+        # quieto ahí hasta que llega el land. Con 100 ms, si el land tardaba más (cf2, 10/12: 0,3 s
+        # por la radio), el firmware cortaba motores, el dron caía y el land lo levantaba de nuevo.
+        self.declare_parameter('notify_remain_valid_ms', 1000)
+        # Después de armar, cada dron tiene que decir "puede volar" en su /{name}/status antes del
+        # takeoff. Si uno está bloqueado (p. ej. después de una caída) o el chequeo de motores
+        # falló, no se despega: se avisa y se vuelve a LISTO. Si no llega el status, no se mira.
+        self.declare_parameter('status_topic', '/{name}/status')
+        self.declare_parameter('ready_timeout', 3.0)  # [s] máximo esperando el "puede volar"
+        # Corrección del corrimiento fijo de cada dron con la pose (offset.py; solo full_state).
+        self.declare_parameter('offset_correction', False)
+        self.declare_parameter('offset_settle', 0.5)     # [s] desde que empieza el paso quieto
+        self.declare_parameter('offset_window', 1.0)     # [s] promedio de la medición
+        self.declare_parameter('offset_gain', 0.7)       # fracción del error que se corrige
+        self.declare_parameter('offset_max', 0.06)       # [m] tope de la corrección
+        self.declare_parameter('offset_ramp', 0.5)       # [s] en cuánto se aplica el cambio
+        self.declare_parameter('offset_min_error', 0.015)  # [m] por debajo no se corrige
+        self.declare_parameter('offset_decay', 10.0)     # [s] se apaga sola (integrador del dron)
+        self.declare_parameter('offset_steps', ['ESTABILIZAR'])  # pasos quietos donde se mide
 
         # --- Niveles
         self.drones = list(shared.param_value(self, 'drones'))
@@ -114,7 +148,7 @@ class MissionManager(Node):
 
         # --- Entradas
         self.poses = {}              # dron -> (PoseStamped, instante de llegada)
-        self.pose_history = {}       # dron -> deque de (instante [s], posición) del último pad_window
+        self.pose_history = {}       # dron -> deque de (instante [s], posición), último pad_window
         self.pad_zero = {}           # dron -> cero medido (posición apoyado)
         self.hoop_pose = None
         self.hoop_history = []       # [(instante, centro, normal)] de los últimos segundos
@@ -122,7 +156,6 @@ class MissionManager(Node):
         # --- Plan
         self.plan = None
         self.origins = None          # dron -> posición en el piso al planificar
-        self.yaw0 = {}               # dron -> yaw al planificar (se mantiene en todo el vuelo)
         self.invalid_reasons = []    # motivos si el plan es inválido
         self._plan_inputs = None     # datos con los que se hizo el último plan (antes de volar)
         self.plan_hoop = None        # VENTANA con la que se hizo el plan actual
@@ -133,10 +166,20 @@ class MissionManager(Node):
         # --- Ejecución
         self.mode = None             # follower_mode con el que se arrancó
         self.slack = 0.0
-        self.step_index = -1         # paso actual (-1: todavía no empezó, por ejemplo en ARMAR)
+        self.step_index = -1         # paso actual (-1: todavía no empezó, por ejemplo en ARMAR_MOTORES)
         self.step_starts = []        # posición de cada dron al empezar cada paso
         self.step_start_time = None
         self._arm_end_time = None
+        self._land_timer = None
+        self.supervisor = {}         # dron -> (supervisor_info, instante) del último /status
+        self.offsets = OffsetCorrection(
+            self.drones, *(float(self.get_parameter(f'offset_{name}').value)
+                           for name in ('settle', 'window', 'gain', 'max', 'ramp', 'min_error',
+                                        'decay')),
+            steps=list(self.get_parameter('offset_steps').value))
+        for d in self.drones:
+            self.create_subscription(Status, shared.topic(self, 'status_topic', d),
+                                     lambda m, d=d: self._on_status(d, m), 10)
 
         self.mocap = shared.MocapInput(self, self.drones, on_drone=self._on_pose,
                                        on_hoop=lambda m, _source: self._on_hoop(m))
@@ -260,13 +303,24 @@ class MissionManager(Node):
 
     def _tick_flying(self):
         """Manda los setpoints del paso actual y, cuando termina, pasa al siguiente."""
-        if self.step_index < 0:  # ARMAR: todavía no empezó el primer paso
-            if self.get_clock().now() >= self._arm_end_time:
-                self._advance()
+        if self.step_index < 0:  # ARMAR_MOTORES: todavía no empezó el primer paso
+            now = self.get_clock().now()
+            if now < self._arm_end_time:
+                return
+            waited = (now - self._arm_end_time).nanoseconds * 1e-9
+            problems, unknown = self._not_ready_to_fly()
+            if (problems or unknown) and waited < self.get_parameter('ready_timeout').value:
+                return  # el status llega ~1 vez por segundo: se espera uno nuevo
+            if problems:
+                self._abort_start(problems)
+                return
+            self._advance()
             return
         step = self.plan.steps[self.step_index]
         t = seconds_since(self, self.step_start_time)
         if self.mode == 'full_state' and step.kind in (GOTO, HOVER, WAIT_HOOP):
+            if self.get_parameter('offset_correction').value:
+                self._measure_offsets(step, t)
             self._send_full_state(step, t)
         if step.kind == WAIT_HOOP:
             self._wait_for_hoop()
@@ -314,8 +368,6 @@ class MissionManager(Node):
             self.plan = Planner(params).plan_mission(origins, hoop, goal)
             self.origins, self.invalid_reasons = origins, []
             self.plan_hoop, self.plan_goal = hoop, np.array(goal, dtype=float)
-            self.yaw0 = {d: shared.yaw_from_pose(self.poses[d][0].pose)
-                         for d in self.active_drones}
             self._ready_since = self.get_clock().now()
             self._set_state('LISTO', f'{len(self.plan.steps)} pasos, {self.plan.duration:.0f} s')
         except InvalidPlan as e:
@@ -324,7 +376,7 @@ class MissionManager(Node):
         self._publish_plan(hoop)
 
     def _update_geofence(self, origins, hoop):
-        """Con geofence_from_pads, arma el ENTORNO desde los pads de todos los drones y lo publica."""
+        """Con geofence_from_pads, arma el ENTORNO desde los pads de los drones y lo publica."""
         if not shared.param_value(self, 'geofence_from_pads'):
             return
         if self._geofence is None:  # el del yaml: de ahí salen los ejes que no se mueven
@@ -365,7 +417,8 @@ class MissionManager(Node):
                 return None, f'midiendo el cero de {d}'
             spread = float(np.linalg.norm(samples.std(axis=0)))
             if spread > max_std:
-                return None, f'{d} se está moviendo ({spread * 100:.1f} cm): espero para medir su cero'
+                return None, (f'{d} se está moviendo ({spread * 100:.1f} cm): '
+                              'espero para medir su cero')
             zeros[d] = samples.mean(axis=0)
         tol = self.get_parameter('hoop_move_tol').value
         for d, zero in zeros.items():
@@ -424,8 +477,14 @@ class MissionManager(Node):
         if mode not in ('full_state', 'go_to'):
             self.get_logger().error(f'follower_mode desconocido: {mode}')
             return
+        if mode == 'go_to' and any(abs(s.rotation) > 1e-9 for s in self.plan.steps):
+            # Un go_to va en línea recta: la formación no giraría y los drones se cruzarían.
+            self.get_logger().error('La formación que gira (formation_spin_deg) necesita '
+                                    'follower_mode:=full_state')
+            return
         self.mode = mode
         self.slack = float(self.get_parameter('step_slack').value)
+        self.offsets.reset()
         self._set_step_starts(self.plan, self.origins)
         self.step_index = -1
         self.executing = True
@@ -438,9 +497,43 @@ class MissionManager(Node):
                 self._call(d, 'arm', Arm.Request(arm=True))
             wait = float(self.get_parameter('arm_delay').value)
             self._arm_end_time = self.get_clock().now() + rclpy.duration.Duration(seconds=wait)
-            self._set_state('ARMAR', f'{",".join(self.active_drones)}, {wait:.1f} s')
+            self._set_state('ARMAR_MOTORES', f'{",".join(self.active_drones)}, {wait:.1f} s')
             return
         self._advance()
+
+    def _on_status(self, drone, msg):
+        self.supervisor[drone] = (int(msg.supervisor_info), self.get_clock().now())
+
+    def _not_ready_to_fly(self):
+        """Drones del nivel que no pueden volar según su último /status, posterior al arm.
+
+        Devuelve (problemas, sin_dato): textos de los que no pueden volar, y los drones cuyo
+        status todavía no llegó después del arm (en simulación no llega nunca).
+        Bits de supervisor_info: 8 = puede volar, 64 = bloqueado.
+        """
+        problems, unknown = [], []
+        for d in self.active_drones:
+            info = self.supervisor.get(d)
+            if info is None or info[1] < self._arm_end_time:
+                unknown.append(d)
+                continue
+            bits = info[0]
+            if bits & 64:
+                problems.append(f'{d} bloqueado (supervisor {bits}): hay que reiniciarlo')
+            elif not bits & 8:
+                problems.append(f'{d} no quedó listo para volar (supervisor {bits}): revisar '
+                                f'motores y hélices en el log del lab')
+        return problems, unknown
+
+    def _abort_start(self, problems):
+        """No despega: desarma, avisa por qué y vuelve a LISTO (se puede reintentar)."""
+        for d in self.active_drones:
+            self._call(d, 'arm', Arm.Request(arm=False))
+        self.executing = False
+        self.step_index = -1
+        for text in problems:
+            self.get_logger().error(f'NO DESPEGA: {text}')
+        self._set_state('LISTO', 'no despegó: ' + '; '.join(problems))
 
     def _set_step_starts(self, plan, start):
         """Posición de cada dron al empezar cada paso (según el plan)."""
@@ -499,23 +592,43 @@ class MissionManager(Node):
                                                      duration=duration_msg(step.duration)))
 
     def _send_land(self, step):
-        for d in self.active_drones:
-            request = Land.Request(height=float(step.targets[d][2]),
-                                   duration=duration_msg(step.duration))
-            if self.mode == 'full_state':
-                # Primero se le avisa al dron que no vienen más setpoints, para que el comando de
-                # alto nivel tome el control; recién después, land.
-                self._call(d, 'notify', NotifySetpointsStop.Request(remain_valid_millisecs=100),
-                           then=('land', request))
-            else:
+        requests = {d: Land.Request(height=float(step.targets[d][2]),
+                                    duration=duration_msg(step.duration))
+                    for d in self.active_drones}
+        if self.mode != 'full_state':
+            for d, request in requests.items():
                 self._call(d, 'land', request)
+            return
+        # En ATERRIZAR ya no se mandan setpoints. Se espera land_notify_delay para que no quede
+        # ninguno en camino al dron; después se le avisa que no vienen más (así el comando de
+        # alto nivel toma el control) y recién ahí, land.
+        self._cancel_land_timer()
+
+        def notify_and_land():
+            self._cancel_land_timer()
+            stop = NotifySetpointsStop.Request(
+                remain_valid_millisecs=int(self.get_parameter('notify_remain_valid_ms').value))
+            for d, request in requests.items():
+                self._call(d, 'notify', stop, then=('land', request))
+        self._land_timer = self.create_timer(
+            float(self.get_parameter('land_notify_delay').value), notify_and_land)
+
+    def _cancel_land_timer(self):
+        if self._land_timer is not None:
+            self._land_timer.cancel()
+            self.destroy_timer(self._land_timer)
+            self._land_timer = None
 
     def _send_go_to(self, step):
         for d in self.active_drones:
             g = step.targets[d]
             self._call(d, 'go_to', GoTo.Request(
                 goal=Point(x=float(g[0]), y=float(g[1]), z=float(g[2])),
-                yaw=float(self.yaw0[d]), duration=duration_msg(step.duration)))
+                yaw=self._flight_yaw(), duration=duration_msg(step.duration)))
+
+    def _flight_yaw(self):
+        """Yaw de todo el vuelo [rad]: el mismo en que deja al dron el takeoff."""
+        return math.radians(self.get_parameter('flight_yaw_deg').value)
 
     def _call(self, drone, service, request, then=None):
         """Llama a un servicio del dron; con `then` = (servicio, pedido), al terminar llama a otro."""
@@ -524,21 +637,38 @@ class MissionManager(Node):
             next_service, next_request = then
             future.add_done_callback(lambda _f: self._call(drone, next_service, next_request))
 
+    def _measure_offsets(self, step, t):
+        """Mide el corrimiento de cada dron en los pasos quietos (offset.py) y lo anota en el log."""
+        poses = {d: shared.pose_to_np(self.poses[d][0].pose)
+                 for d in self.active_drones if d in self.poses}
+        now = self.get_clock().now().nanoseconds * 1e-9
+        result = self.offsets.update((id(self.plan), self.step_index), step, t, now, poses)
+        for d, (error, offset) in result.items():
+            self.get_logger().info(
+                f'[corrimiento] {d} en {step.name}: error ' +
+                ' '.join(f'{x * 100:+.1f}' for x in error) + ' cm, corrección ' +
+                ' '.join(f'{x * 100:+.1f}' for x in offset) + ' cm')
+
     def _send_full_state(self, step, t):
         """Setpoint de cada dron en el instante t del paso: posición, velocidad y aceleración."""
         stamp = self.get_clock().now().to_msg()
+        now = self.get_clock().now().nanoseconds * 1e-9
+        correct = self.get_parameter('offset_correction').value
         frame = shared.param_value(self, 'world_frame')
+        moving = (sample_step(self.step_starts[self.step_index], step, t)
+                  if step.kind == GOTO else {})
         for d in self.active_drones:
             if step.kind == GOTO:
-                pos, vel, acc = sample(self.step_starts[self.step_index][d], step.targets[d],
-                                          step.duration, t)
+                pos, vel, acc = moving[d]  # recto, o girando si la formación gira
             else:  # HOVER, WAIT_HOOP: quieto en el lugar
                 pos, vel, acc = np.asarray(step.targets[d]), np.zeros(3), np.zeros(3)
+            if correct:
+                pos = pos + self.offsets.value(d, now)
             msg = FullState()
             msg.header.stamp, msg.header.frame_id = stamp, frame
             msg.pose.position = Point(x=float(pos[0]), y=float(pos[1]), z=float(pos[2]))
             o = msg.pose.orientation
-            o.x, o.y, o.z, o.w = yaw_quaternion(self.yaw0[d])
+            o.x, o.y, o.z, o.w = yaw_quaternion(self._flight_yaw())
             msg.twist.linear.x, msg.twist.linear.y, msg.twist.linear.z = (float(x) for x in vel)
             msg.acc.x, msg.acc.y, msg.acc.z = (float(x) for x in acc)
             self.pub_full_state[d].publish(msg)

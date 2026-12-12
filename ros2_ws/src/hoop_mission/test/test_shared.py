@@ -9,14 +9,14 @@ from hoop_mission.planner import Hoop
 from hoop_mission.shared import MocapInput, geofence_from_pads, hoop_topic_variants
 
 
-def test_ventana_con_los_dos_nombres():
+def test_hoop_topic_with_both_names():
     assert hoop_topic_variants('/vrpn_mocap/ventana1/pose') == [
         '/vrpn_mocap/ventana1/pose', '/vrpn_mocap/Ventana1/pose']
     assert hoop_topic_variants('/vrpn_mocap/Ventana1/pose') == [
         '/vrpn_mocap/Ventana1/pose', '/vrpn_mocap/ventana1/pose']
 
 
-def test_otros_topicos_quedan_igual():
+def test_other_topics_unchanged():
     assert hoop_topic_variants('/virtual_scene/hoop') == ['/virtual_scene/hoop']
     assert hoop_topic_variants('/ventana/pose') == ['/ventana/pose']
 
@@ -53,7 +53,7 @@ def poses_array(**positions):
     return msg
 
 
-def test_respaldo_en_poses_si_no_llega_el_topico_propio():
+def test_falls_back_to_poses_without_direct_topic():
     node = FakeNode()
     drones, hoops = [], []
     MocapInput(node, ['cf1'], on_drone=lambda d, m: drones.append((d, m.pose.position.x)),
@@ -64,7 +64,7 @@ def test_respaldo_en_poses_si_no_llega_el_topico_propio():
     assert hoops == [('/poses (Ventana1)', 2.0)]
 
 
-def test_sin_respaldo_si_llega_el_topico_propio():
+def test_no_fallback_when_direct_topic_arrives():
     node = FakeNode()
     drones = []
     MocapInput(node, ['cf1'], on_drone=lambda d, m: drones.append(m.pose.position.x))
@@ -75,7 +75,7 @@ def test_sin_respaldo_si_llega_el_topico_propio():
     assert drones == [5.0]
 
 
-def test_ventana_virtual_no_se_toma_de_poses():
+def test_virtual_hoop_not_taken_from_poses():
     node = FakeNode(hoop_topic='/virtual_scene/hoop')
     hoops = []
     MocapInput(node, [], on_hoop=lambda m, src: hoops.append(src))
@@ -83,7 +83,7 @@ def test_ventana_virtual_no_se_toma_de_poses():
     assert hoops == []
 
 
-def test_entorno_desde_los_pads():
+def test_geofence_from_pads():
     # Ventana en x = -0,68 con la normal en x; pads entre x = 0,95 y 1,12 (como el 07/12).
     hoop = Hoop(center=np.array([-0.68, -0.37, 1.14]), normal=np.array([1.0, 0.0, 0.0]),
                 radius=0.23)
@@ -94,7 +94,7 @@ def test_entorno_desde_los_pads():
     assert np.allclose(high, [1.42, 2.0, 2.0]) and np.allclose(low, [-2.58, -2.0, 0.0])
 
 
-def test_entorno_con_los_pads_del_otro_lado():
+def test_geofence_with_pads_on_the_other_side():
     hoop = Hoop(center=np.array([0.0, 0.5, 1.0]), normal=np.array([0.0, -1.0, 0.0]), radius=0.23)
     pads = [np.array([0.0, -1.2, 0.07]), np.array([0.5, -1.0, 0.07])]
     low, high = geofence_from_pads(pads, hoop, 0.3, [4.0, 4.0, 2.0],

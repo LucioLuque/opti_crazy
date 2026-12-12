@@ -6,13 +6,15 @@ import pytest
 
 from hoop_mission.geometry import hoop_normal, wall_side, yaw_quaternion
 from hoop_mission.planner import (GOTO, LAND, PEAK_FACTOR, TAKEOFF, Hoop, InvalidPlan, Params,
-                                  Planner, below_another, min_pair_distance,
-                                  point_line_distance, sample)
+                                  Planner, Step, below_another, min_pair_distance,
+                                  point_line_distance, sample, sample_step)
 
 # Escenario de la consigna: ENTORNO de 4 x 4 m centrado en el origen, pads de un lado de la
 # PARED, ventana en el centro y OBJETIVO del otro lado.
 PADS3 = {'cf1': [-0.65, -1.5, 0.0], 'cf2': [0.0, -1.5, 0.0], 'cf3': [0.65, -1.5, 0.0]}
 GOAL = [0.0, 1.5, 1.0]
+# Viajes en formación.
+TRAVELS = ('IR_A_LA_VENTANA', 'IR_AL_OBJETIVO', 'VOLVER_A_LOS_PADS')
 
 
 def hoop(yaw_deg=90.0, center=(0.0, 0.0, 1.0), radius=0.3):
@@ -217,7 +219,7 @@ def test_formation_during_travel(n):
     assert names[1] == 'ESTABILIZAR' and names[2] == 'ARMAR_FORMACION'
     assert names[-3] == 'SEPARARSE' and names[-2] == 'ESTABILIZAR'
     for step, start, end in walk(plan, pads(n)):
-        if step.name in ('IR_A_A', 'IR_AL_DESTINO', 'HOVER_OBJETIVO'):
+        if step.name in ('IR_A_LA_VENTANA', 'IR_AL_OBJETIVO', 'VOLVER_A_LOS_PADS', 'HOVER_OBJETIVO'):
             for s in np.linspace(0, 1, 11):
                 pos = [start[d] + s * (end[d] - start[d]) for d in end]
                 dists = [np.linalg.norm(a - b) for a, b in itertools.combinations(pos, 2)]
@@ -264,7 +266,7 @@ def _check_crossings(plan, start, a):
 def test_replan_hoop_moved_before_crossing(n):
     pl = Planner()
     plan = pl.plan_mission(pads(n), hoop(), GOAL)
-    current = _positions_after(plan, 'IR_A_A')
+    current = _positions_after(plan, 'IR_A_LA_VENTANA')
     new_hoop = hoop(center=(0.6, 0.0, 1.0))
     replan = pl.replan(current, pads(n), new_hoop, GOAL, goal_hover_done=False)
     assert _check_crossings(replan, current, new_hoop) == 2   # ida y vuelta por la ventana nueva
@@ -308,6 +310,99 @@ def test_replan_on_return():
 def test_replan_impossible_hoop():
     pl = Planner()
     plan = pl.plan_mission(pads(1), hoop(), GOAL)
-    current = _positions_after(plan, 'IR_A_A')
+    current = _positions_after(plan, 'IR_A_LA_VENTANA')
     with pytest.raises(InvalidPlan):
         pl.replan(current, pads(1), hoop(radius=0.1), GOAL, goal_hover_done=False)
+
+
+@pytest.mark.parametrize('n', [2, 3])
+def test_formation_settles_before_travelling(n):
+    """Después de armar (o rearmar) la formación, un rato quietos ahí antes de viajar."""
+    plan = Planner().plan_mission(pads(n), hoop(), GOAL)
+    names = [p.name for p in plan.steps]
+    for k, name in enumerate(names):
+        if name in TRAVELS and names[k - 1] != name:
+            assert names[k - 1] in ('FORMACION_QUIETA', 'HOVER_OBJETIVO'), names
+    settle = [s for s in plan.steps if s.name == 'FORMACION_QUIETA']
+    assert len(settle) == 3  # al despegar, y al salir del aro a la ida y a la vuelta
+    assert all(s.duration == Params().formation_settle_time for s in settle)
+
+
+def test_no_formation_settle_with_one_drone():
+    plan = Planner().plan_mission(pads(1), hoop(), GOAL)
+    assert 'FORMACION_QUIETA' not in [s.name for s in plan.steps]
+
+
+# ------------------------------------------------------------------ formación que gira
+
+def test_formation_does_not_spin_by_default():
+    plan = Planner().plan_mission(pads(3), hoop(), GOAL)
+    assert all(s.rotation == 0.0 for s in plan.steps)
+
+
+@pytest.mark.parametrize('n', [2, 3])
+@pytest.mark.parametrize('spin', [90.0, 120.0, -120.0, 360.0])
+def test_spinning_formation_is_rigid(n, spin):
+    """Solo giran los viajes en formación, y mientras giran las distancias no cambian."""
+    prm = Params(formation_spin_deg=spin)
+    plan = Planner(prm).plan_mission(pads(n), hoop(), GOAL)
+    spinning = [s for s in plan.steps if s.rotation != 0.0]
+    assert {s.name for s in spinning} == set(TRAVELS)
+    # Gira lo pedido o una vuelta de simetría más (120° el triángulo, 180° la línea).
+    symmetry = 120.0 if n == 3 else 180.0
+    for step in spinning:
+        extra = (math.degrees(step.rotation) - spin) / math.copysign(symmetry, spin)
+        assert extra == pytest.approx(round(extra)) and 0 <= round(extra) < 360 / symmetry
+    for step, start, end in walk(plan, pads(n)):
+        if step.rotation == 0.0:
+            continue
+        before = {pair: np.linalg.norm(start[pair[0]] - start[pair[1]])
+                  for pair in itertools.combinations(start, 2)}
+        for t in np.linspace(0.0, step.duration, 40):
+            now = sample_step(start, step, t)
+            for (a, b), dist in before.items():
+                assert np.linalg.norm(now[a][0] - now[b][0]) == pytest.approx(dist, abs=1e-9)
+        # Empieza y termina quieto, en sus puntos del plan.
+        for d, (pos, vel, acc) in sample_step(start, step, step.duration).items():
+            assert np.allclose(pos, end[d]) and np.allclose(vel, 0) and np.allclose(acc, 0)
+        for d, (pos, vel, _) in sample_step(start, step, 0.0).items():
+            assert np.allclose(pos, start[d]) and np.allclose(vel, 0)
+
+
+def test_spinning_setpoints_are_consistent():
+    """La velocidad y la aceleración que se mandan son las derivadas de la posición, y la
+    velocidad pico no pasa de v_max."""
+    prm = Params(formation_spin_deg=120.0)
+    plan = Planner(prm).plan_mission(pads(3), hoop(), GOAL)
+    step, start, _ = next(w for w in walk(plan, pads(3)) if w[0].rotation != 0.0)
+    h = 1e-4
+    peak = 0.0
+    for t in np.linspace(0.3, step.duration - 0.3, 25):
+        a, now, b = (sample_step(start, step, t + dt) for dt in (-h, 0.0, h))
+        for d in now:
+            assert np.allclose((b[d][0] - a[d][0]) / (2 * h), now[d][1], atol=1e-5)
+            assert np.allclose((b[d][1] - a[d][1]) / (2 * h), now[d][2], atol=1e-4)
+            peak = max(peak, float(np.linalg.norm(now[d][1])))
+    assert peak <= prm.v_max + 1e-6
+
+
+def test_spin_that_hits_the_wall_is_rejected():
+    """Un giro se revisa en todo el recorrido: acá los extremos quedan lejos de la pared, pero
+    a mitad del giro un vértice del triángulo apunta hacia ella."""
+    prm = Params()
+    pl = Planner(prm)
+    r = prm.s_form / math.sqrt(3)  # radio del triángulo
+    start = {d: np.array([r * math.cos(a), r * math.sin(a), 1.0])
+             for d, a in zip(['cf1', 'cf2', 'cf3'], np.radians([-90.0, 30.0, 150.0]))}
+    # Girar 120° en el lugar: termina con la misma forma (el y máximo es r/2 al principio y
+    # al final, y r a los 60°).
+    targets = {'cf1': start['cf2'], 'cf2': start['cf3'], 'cf3': start['cf1']}
+    step = Step('IR_A_LA_VENTANA', GOTO, targets, 5.0, 'ida', rotation=math.radians(120.0))
+    n = np.array([0.0, 1.0, 0.0])
+    lo = np.array(prm.geofence_min) + prm.geofence_margin
+    hi = np.array(prm.geofence_max) - prm.geofence_margin
+    far = np.array([0.0, prm.wall_clearance + r + 0.01, 1.0])
+    near = np.array([0.0, prm.wall_clearance + 0.75 * r, 1.0])
+    assert pl._check_spin(step, start, far, n, lo, hi) == []
+    assert all(abs(float(np.dot(q - near, n))) >= prm.wall_clearance for q in targets.values())
+    assert any('gira' in reason for reason in pl._check_spin(step, start, near, n, lo, hi))

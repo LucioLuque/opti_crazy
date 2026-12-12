@@ -19,6 +19,12 @@
     srv_prefix: /{name}
     cmd_full_state_topic: /{name}/cmd_full_state
     emergency_topic: /mission/emergency
+    # Igual que en lab.yaml (salió de los vuelos): lado del triángulo y esperas después del
+    # despegue y con la formación armada. Con 3 s después del despegue alcanza para medir el
+    # corrimiento (offset_correction:=true).
+    s_form: 0.29
+    takeoff_settle_time: 3.0
+    formation_settle_time: 2.5
 
 fake_mocap:
   ros__parameters:

@@ -26,13 +26,15 @@ from hoop_mission.planner import Hoop, Params
 GROUND_Z_MAX = 0.2
 
 # Estados en los que los drones vuelan en formación (consigna 4.2: entre 0,25 y 0,30 m).
-FORMATION_STATES = ('IR_A_A', 'IR_AL_DESTINO', 'HOVER_OBJETIVO')
+FORMATION_STATES = ('IR_A_LA_VENTANA', 'IR_AL_OBJETIVO', 'VOLVER_A_LOS_PADS', 'HOVER_OBJETIVO')
+# Nombres anteriores al 08/12, para validar los bags viejos.
+OLD_FORMATION_STATES = ('IR_A_A', 'IR_AL_DESTINO')
 
 # Tópicos que publica el mission_manager.
 STATE_TOPIC = '/mission/state'                  # estado de la misión (texto)
 ACTIVE_DRONES_TOPIC = '/mission/active_drones'  # drones del nivel actual, ej. 'cf1,cf2'
 PAD_ZERO_TOPIC = '/mission/pad_zero/{name}'      # cero de cada dron, medido antes de despegar
-GEOFENCE_TOPIC = '/mission/geofence'             # ENTORNO en uso: [xmin, ymin, zmin, xmax, ymax, zmax]
+GEOFENCE_TOPIC = '/mission/geofence'             # ENTORNO: [xmin, ymin, zmin, xmax, ymax, zmax]
 
 QOS_LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 # Para las poses best effort, como el mocap real.
@@ -72,11 +74,14 @@ def declare_mission_parameters(node, names=None):
             if not node.has_parameter(name):
                 node.declare_parameter(name, value)
 
+
 def param_value(node, name):
     return node.get_parameter(name).value
 
+
 def topic(node, parameter, drone):
     return param_value(node, parameter).format(name=drone)
+
 
 def hoop_topic_variants(hoop_topic):
     """El tópico de la VENTANA y el mismo con la inicial del cuerpo rígido en la otra caja.
@@ -90,6 +95,7 @@ def hoop_topic_variants(hoop_topic):
     name = parts[-2]
     parts[-2] = name[0].swapcase() + name[1:]
     return [hoop_topic, '/'.join(parts)]
+
 
 def geofence_from_pads(pads, hoop, behind, size, low, high):
     """ENTORNO (low, high) alineado con los pads sobre el eje que cruza la VENTANA.
@@ -184,6 +190,7 @@ class MocapInput:
             else:
                 self.on_drone(key, pose)
 
+
 def declare_planner_parameters(node):
     """Un parámetro de ROS por cada campo de `Params` (el planificador), con el mismo nombre
     y el mismo valor por defecto: así se cambian desde el yaml o con `ros2 param set`."""
@@ -209,19 +216,18 @@ def read_planner_parameters(node):
 def pose_to_np(pose):
     return np.array([pose.position.x, pose.position.y, pose.position.z])
 
-def yaw_from_pose(pose):
-    q = pose.orientation
-    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 def hoop_from_pose(node, pose):
     q = (pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w)
     n = hoop_normal(q, param_value(node, 'hoop_normal_axis'))
     return Hoop(pose_to_np(pose), n, float(param_value(node, 'hoop_radius')))
 
+
 def state_name(texto):
     """'CRUZAR: paso 4/11 ... [nivel 1/3: cf1]' -> 'CRUZAR' (el nombre del estado)."""
     m = re.match(r'[A-Z_]+', texto or '')
     return m.group(0) if m else ''
+
 
 class Goal:
     """El OBJETIVO: el parámetro `goal`, o lo último que llegó por `goal_topic` si está configurado.

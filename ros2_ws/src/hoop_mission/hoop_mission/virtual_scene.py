@@ -39,7 +39,7 @@ from hoop_mission.planner import Hoop, InvalidPlan, Planner
 # Durante estos estados la VENTANA no se mueve sola (esperando para cruzar y cruzando).
 STILL_STATES = ('ESPERAR_ARO_QUIETO', 'CRUZAR')
 # Estados de la misión en los que nadie vuela: ahí la VENTANA tampoco se mueve sola.
-GROUNDED_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR', 'PLAN_INVALIDO', 'FIN',
+GROUNDED_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR_MOTORES', 'PLAN_INVALIDO', 'FIN',
                    'ENTRE_NIVELES', 'EMERGENCIA')
 
 

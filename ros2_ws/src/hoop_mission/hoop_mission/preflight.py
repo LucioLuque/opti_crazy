@@ -46,9 +46,10 @@ from hoop_mission.geometry import AXES, rotate
 from hoop_mission.planner import Params, InvalidPlan, Planner
 
 # Estados de la misión en los que nadie vuela.
-GROUNDED_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR', 'PLAN_INVALIDO', 'ENTRE_NIVELES', 'FIN')
+GROUNDED_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR_MOTORES', 'PLAN_INVALIDO', 'ENTRE_NIVELES', 'FIN')
 # Parámetros de la misión que no están en shared ni en Params.
 FOLLOWER_PARAMETERS = {'follower_mode': 'full_state', 'arm_before_takeoff': True}
+
 
 def python_value(v):
     """ParameterValue -> valor de Python (None si el parámetro no existe)."""
@@ -60,6 +61,7 @@ def python_value(v):
             ParameterType.PARAMETER_INTEGER_ARRAY: list(v.integer_array_value),
             ParameterType.PARAMETER_DOUBLE_ARRAY: list(v.double_array_value),
             ParameterType.PARAMETER_STRING_ARRAY: list(v.string_array_value)}.get(v.type)
+
 
 class Preflight(Node):
 
@@ -74,7 +76,8 @@ class Preflight(Node):
         self.declare_parameter('pose_rate_min', 50.0)  # frecuencia mínima aceptable [Hz]
         self.declare_parameter('mission_node', '/mission_manager')
         self.declare_parameter('gate_node', '/cmd_gate_{name}')  # vacío = no revisar el gate
-        self.declare_parameter('mute_topic', '/{name}/cmd_mute')  # con el gate activado, true descarta
+        # Con el gate activado, true descarta los setpoints.
+        self.declare_parameter('mute_topic', '/{name}/cmd_mute')
         # Cero de cada dron, el que midió la misión antes de despegar. Vacío = no revisarlo.
         # (El del lab es /{name}/pad_z0: lo calcula su nodo una sola vez y no se actualiza.)
         self.declare_parameter('pad_topic', shared.PAD_ZERO_TOPIC)
@@ -82,7 +85,7 @@ class Preflight(Node):
         self.params_from_mission = self._copy_mission_parameters()
 
         self.drones = list(shared.param_value(self, 'drones'))
-        self.arrival_times = {d: [] for d in self.drones} # tiempos de llegada de la pose de cada dron
+        self.arrival_times = {d: [] for d in self.drones}  # tiempos de llegada de la pose de cada dron
         self.poses = {}
         self.hoop_poses = []
         self.mission_state = None
@@ -113,7 +116,7 @@ class Preflight(Node):
                                            ('notify_setpoints_stop', NotifySetpointsStop),
                                            ('go_to', GoTo), ('arm', Arm))}
                           for d in self.drones}
-        
+
         gate = self.get_parameter('gate_node').value
         self.gates = {d: (gate.format(name=d), self.create_client(
             GetParameters, gate.format(name=d) + '/get_parameters'))
@@ -124,23 +127,23 @@ class Preflight(Node):
                 self.create_subscription(
                     Bool, self.get_parameter('mute_topic').value.format(name=d),
                     lambda m, d=d: self.mutes.__setitem__(d, m.data), shared.QOS_LATCHED)
-        
+
         self.mission_nodes = {'mission_manager': self.create_client(Trigger, '/mission/start'),
                       'safety': self.create_client(Trigger, '/safety/abort')}
 
     def _copy_mission_parameters(self):
         """Trae del mission_manager los parámetros con los que está corriendo."""
-        node = self.get_parameter('mission_node').value #Nodo para pedirle los parametros.
-        cli = self.create_client(GetParameters, f'{node}/get_parameters') #Cliente para pedirle los parametros.
-        if not cli.wait_for_service(timeout_sec=3.0): #Espera a que el servicio esté listo, si no lo está, devuelve False.
+        node = self.get_parameter('mission_node').value  # Nodo para pedirle los parametros.
+        cli = self.create_client(GetParameters, f'{node}/get_parameters')  # Cliente para pedirle los parametros.
+        if not cli.wait_for_service(timeout_sec=3.0):  # Espera a que el servicio esté listo, si no lo está, devuelve False.
             return False
 
         names = (list(shared.MISSION_PARAMETERS) + [f.name for f in Params.__dataclass_fields__.values()] + list(FOLLOWER_PARAMETERS))
-        future = cli.call_async(GetParameters.Request(names=names)) #pedido
+        future = cli.call_async(GetParameters.Request(names=names))  # pedido
         rclpy.spin_until_future_complete(self, future, timeout_sec=3.0)
         if future.result() is None:
             return False
-        
+
         for name, v in zip(names, future.result().values):
             value = python_value(v)
             if value is None:
@@ -190,6 +193,7 @@ class Report:
         print('Todo listo para volar.' if not failures else f'{failures} cosa(s) para resolver.')
         return failures
 
+
 def listen(node):
     """Deja llegar poses, VENTANA, OBJETIVO y estado, y que se encuentren los servicios."""
     duration = float(node.get_parameter('listen_duration').value)
@@ -197,6 +201,7 @@ def listen(node):
     t0 = time.monotonic()
     while time.monotonic() - t0 < duration:
         rclpy.spin_once(node, timeout_sec=0.05)
+
 
 def inside(point, geofence):
     low, high = geofence
@@ -247,6 +252,7 @@ def check_on_ground(node, report, d, position):
                    where + ('' if dist <= margin else ': lo movieron; esperar a que la misión '
                                                          'mida el cero de nuevo'))
 
+
 def check_hoop(node, report, geofence):
     """VENTANA: llega, normal horizontal, dentro del ENTORNO y quieta. Devuelve el Hoop (o None)."""
     if not node.hoop_poses:
@@ -270,6 +276,7 @@ def check_hoop(node, report, geofence):
     report.add(moved < 0.02 or None, 'VENTANA quieta', f'se movió {moved * 100:.1f} cm')
     return hoop
 
+
 def check_goal(node, report):
     """OBJETIVO: si tiene que llegar por tópico, que haya llegado."""
     if node.goal.is_missing():
@@ -278,6 +285,7 @@ def check_goal(node, report):
     goal = np.round(node.goal.current(), 2).tolist()
     source = f'por {node.goal.topic_name}' if node.goal.topic_name else '(parámetro goal, fijo)'
     report.add(True, 'OBJETIVO', f'{goal} {source}')
+
 
 def check_services(node, report):
     """Los servicios de cada dron que va a usar la misión, y (en el lab) que el gate deje pasar."""
@@ -304,6 +312,7 @@ def check_services(node, report):
                 report.add(not mute, f'gate de {d}', 'activado, sin silenciar' if not mute else
                            'activado y SILENCIADO (cmd_mute = true): descarta los setpoints; '
                            'pedirle al lab que lo libere (si no, la seguridad corta al despegar)')
+
 
 def check_mission(node, report, params, hoop):
     """Que corran mission_manager y safety, y el plan: el de la misión, o uno hecho acá si no está."""
@@ -332,6 +341,7 @@ def check_mission(node, report, params, hoop):
         report.add(True, 'plan', f'{len(plan.steps)} pasos, {plan.duration:.0f} s')
     except InvalidPlan as e:
         report.add(False, 'plan', ' | '.join(e.reasons[:3]))
+
 
 def main():
     rclpy.init()
@@ -362,6 +372,7 @@ def main():
     node.destroy_node()
     rclpy.try_shutdown()
     return 1 if failures else 0
+
 
 if __name__ == '__main__':
     sys.exit(main())

@@ -41,11 +41,23 @@
     # form_dist_min: 0.25
     # form_dist_max: 0.30
     v_max: 0.3                            # velocidad maxima
+    # Lado del triángulo [m]. Con 3 drones el triángulo se achica unos 5 cm en vuelo (cada dron se
+    # corre 2-4 cm hacia el centro; lab, 10/12): con 0,29 queda más cerca del centro del rango.
+    s_form: 0.29
+    # Esperas más largas que en el simulador (10/12): al despegar cada dron queda corrido 4-7 cm
+    # y lo corrige despacio, y lo peor de la formación fue el primer viaje, con el triángulo
+    # recién armado todavía achicado [s].
+    takeoff_settle_time: 3.0
+    formation_settle_time: 2.5
 
 mission_manager:
   ros__parameters:
     stream_rate: 25.0
     arm_before_takeoff: true              # /{name}/arm de cada dron del nivel antes del takeoff
+    # Corrección del corrimiento fijo de cada dron con la pose del OptiTrack (offset.py): se mide
+    # en ESTABILIZAR (despegue) y FORMACION_QUIETA y se suma a los setpoints. Se apaga con
+    # offset_correction:=false en el launch.
+    offset_correction: true
     # follower_mode, autostart y levels van como argumentos de lab.launch.py
 
 # VENTANA virtual (lab.launch.py virtual_hoop:=true): dónde aparece al arrancar; después se

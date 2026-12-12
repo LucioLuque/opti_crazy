@@ -35,8 +35,13 @@ from std_srvs.srv import Trigger
 from hoop_mission import shared
 
 # Estados del mission_manager en los que no se está volando (o se está despegando / aterrizando).
-NOT_FLYING_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR', 'PLAN_INVALIDO', 'FIN',
+NOT_FLYING_STATES = ('', 'ESPERANDO_DATOS', 'LISTO', 'ARMAR_MOTORES', 'PLAN_INVALIDO', 'FIN',
                      'ENTRE_NIVELES', 'EMERGENCIA', 'DESPEGAR', 'ATERRIZAR')
+# Estados con todos los drones apoyados según la misión (antes de arrancar, entre niveles y al
+# terminar). Ahí un dron alto es alguien que lo levantó con la mano (10/12: 24 s después del FIN
+# saltó la emergencia con cf2 y cf3 a 1,2 m): solo se avisa, no se dispara la emergencia.
+GROUND_STATES = ('ESPERANDO_DATOS', 'LISTO', 'ARMAR_MOTORES', 'PLAN_INVALIDO', 'FIN',
+                 'ENTRE_NIVELES')
 
 
 class Safety(Node):
@@ -52,6 +57,10 @@ class Safety(Node):
         self.declare_parameter('floor_tolerance', 0.05)  # cuánto por debajo del piso se acepta [m]
         self.declare_parameter('ground_z', 0.0)        # altura a la que se aterriza [m]
         self.declare_parameter('land_speed', 0.3)      # para la duración del aterrizaje [m/s]
+        # Pausa entre el último setpoint del mission_manager y el notify + land [s].
+        self.declare_parameter('land_notify_delay', 0.3)
+        # Cuánto sigue valiendo el último setpoint después del notify, hasta que llega el land [ms].
+        self.declare_parameter('notify_remain_valid_ms', 1000)
         self.declare_parameter('check_rate', 50.0)     # [Hz]
         self.declare_parameter('fall_z', 0.3)          # [m] por debajo, en vuelo, es caída
         self.declare_parameter('max_tracking_error', 0.3)  # [m] distancia al setpoint
@@ -208,10 +217,12 @@ class Safety(Node):
             return
         # En el aire = algún dron (según su última pose) está por encima de airborne_z. No queda
         # fijo: después de aterrizar se desarma solo. Si un dron pierde la pose en el aire, su
-        # última z sigue alta y la emergencia salta igual.
+        # última z sigue alta y la emergencia salta igual. Con la misión en un estado con los
+        # drones apoyados (GROUND_STATES) no cuenta la pose: los están moviendo con la mano.
         airborne_z = self.get_parameter('airborne_z').value
-        self.airborne = any(q[2] > airborne_z for q in self.poses.values()) or \
-            self.mission_in_flight()
+        high = any(q[2] > airborne_z for q in self.poses.values())
+        self.airborne = self.mission_in_flight() or \
+            (high and self.mission_state not in GROUND_STATES)
         reasons = self.problems()
         if not reasons:
             return
@@ -235,8 +246,10 @@ class Safety(Node):
         self.get_logger().error('Aterrizando a todos los CF')
         self.get_logger().error('=' * 70)
         self.pub_emergency.publish(String(data=reason))
-        # Un instante para que el mission_manager deje de mandar setpoints.
-        self._land_timer = self.create_timer(0.1, self._land_all)
+        # Un instante para que el mission_manager deje de mandar setpoints y no quede ninguno en
+        # camino: si uno llega al dron después del notify, el firmware ignora el land.
+        self._land_timer = self.create_timer(
+            float(self.get_parameter('land_notify_delay').value), self._land_all)
 
     def _land_all(self):
         self._land_timer.cancel()
@@ -250,11 +263,14 @@ class Safety(Node):
                                    duration=Duration(sec=sec, nanosec=int((duration - sec) * 1e9)))
             if self.cli_notify[d].service_is_ready():
                 future = self.cli_notify[d].call_async(
-                    NotifySetpointsStop.Request(remain_valid_millisecs=100))
+                    NotifySetpointsStop.Request(
+                        remain_valid_millisecs=int(
+                            self.get_parameter('notify_remain_valid_ms').value)))
                 future.add_done_callback(lambda _f, d=d, request=request:
                                          self.cli_land[d].call_async(request))
             else:
                 self.cli_land[d].call_async(request)  # sin notify disponible, land directo
+
 
 def main():
     rclpy.init()

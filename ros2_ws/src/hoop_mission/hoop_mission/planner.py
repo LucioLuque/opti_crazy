@@ -5,8 +5,9 @@ devuelve la lista de pasos de la misión: despegar, ir al aro en formación, arm
 rearmar la formación, ir al objetivo, volver por el aro y aterrizar cada uno en su ORIGEN.
 
 Cada paso es una orden por dron (takeoff, go_to o land) con una duración común. Todos los
-drones de un paso arrancan juntos y tardan lo mismo, así que se mueven en línea recta y
-"sincronizados": en todo momento cada uno recorrió la misma fracción de su tramo. Eso permite
+drones de un paso arrancan juntos y tardan lo mismo, así que se mueven en línea recta (o, si la
+formación gira, en un movimiento rígido) y "sincronizados": en todo momento cada uno recorrió la
+misma fracción de su tramo. Eso permite
 verificar la distancia entre drones sin conocer el perfil de velocidad del firmware.
 
 Antes de devolver el plan se valida todo (pared, aro, geofence, separación). Si algo no
@@ -45,7 +46,22 @@ class Params:
     min_duration: float = 1.0     # duración mínima de un paso [s]
     land_duration: float = 3.0    # [s]
     t_goal: float = 2.0           # permanencia en el OBJETIVO (consigna 3.1) [s]
-    settle_time: float = 1.0      # quieto a 0,5 m después de despegar y antes de aterrizar [s]
+    settle_time: float = 1.0      # quieto a 0,5 m sobre el ORIGEN antes de aterrizar [s]
+    # Quieto a 0,5 m después de despegar, antes de armar la formación [s]. En el lab cada dron
+    # termina el despegue corrido 4-7 cm y lo corrige solo, despacio (10/12): esperar más acá
+    # hace que la formación arranque mejor armada.
+    takeoff_settle_time: float = 1.0
+    # Quietos en formación al terminar de armarla, antes de viajar: los drones llegan unos cm
+    # atrasados y, si arrancan enseguida, la formación empieza deformada [s].
+    formation_settle_time: float = 1.0
+    # Cuánto gira la formación sobre su centro en cada viaje (IR_A_LA_VENTANA, IR_AL_OBJETIVO,
+    # VOLVER_A_LOS_PADS) [°].
+    # 0 = no gira. Con 120 (triángulo) o 180 (línea) termina con la misma forma con que empezó,
+    # solo que con los drones cambiados de lugar. Positivo = antihorario visto desde arriba.
+    # Si con ese giro los drones quedan en un orden que no deja seguir seguro (p. ej. bajar
+    # cada uno a su pad sin cruzarse), el planificador prueba girar una vuelta de simetría más
+    # (120 -> 240 -> 360 con el triángulo): siempre gira al menos esto.
+    formation_spin_deg: float = 0.0
 
     drone_radius: float = 0.07          # radio del dron con hélices [m]
     hoop_margin: float = 0.05     # margen extra contra el borde de la VENTANA [m]
@@ -89,6 +105,10 @@ class Step:
     duration: float
     phase: str = ''                # ida | vuelta
     committed: bool = False    # no se replanifica durante este paso
+    # Giro de la formación sobre su centro durante el paso [rad] (solo en los viajes en
+    # formación). Con 0 cada dron va en línea recta; si no, el centro va en línea recta y la
+    # formación gira rígida alrededor de él (ver `sweep` y `sample_step`).
+    rotation: float = 0.0
 
 
 @dataclass
@@ -128,22 +148,6 @@ def place(center, forward, offsets):
     f /= np.linalg.norm(f)
     u = np.array([-f[1], f[0], 0.0])
     return [np.asarray(center, dtype=float) + a * f + b * u for a, b in offsets]
-
-
-def assign(from_pos, to_pos):
-    """Qué dron va a qué lugar: minimiza la suma de distancias al cuadrado.
-
-    Con movimientos rectos y sincronizados, esta asignación evita que las trayectorias se
-    crucen (idea de CAPT, Turpin et al. 2014). Igual después se verifica la separación.
-    Devuelve una lista: el dron i va a hacia[perm[i]].
-    """
-    n = len(from_pos)
-    best, best_perm = None, None
-    for perm in itertools.permutations(range(n)):
-        cost = sum(float(np.sum((from_pos[i] - to_pos[perm[i]]) ** 2)) for i in range(n))
-        if best is None or cost < best - 1e-12:
-            best, best_perm = cost, perm
-    return best_perm
 
 
 def horizontal(v):
@@ -254,14 +258,15 @@ class Planner:
                 pos = dict(goal)
         return steps, ok
 
-    def _to_slots(self, current, slots):
-        drones = list(current)
-        perm = assign([current[d] for d in drones], slots)
-        return {d: slots[perm[i]].copy() for i, d in enumerate(drones)}
-
     @staticmethod
     def _assignments(current, slots):
-        """Todas las formas de repartir los slots, de la más corta a la más larga."""
+        """Todas las formas de repartir los slots, de la más corta a la más larga.
+
+        La primera minimiza la suma de distancias al cuadrado: con movimientos rectos y
+        sincronizados, esa asignación evita que las trayectorias se crucen (idea de CAPT,
+        Turpin et al. 2014). Igual después se verifica la separación y, si no alcanza, se
+        prueba con la siguiente.
+        """
         drones = list(current)
         options = []
         for perm in itertools.permutations(range(len(drones))):
@@ -271,20 +276,19 @@ class Planner:
         options.sort(key=lambda x: x[0])
         return [a for _, a in options]
 
-    # --- misión completa --------------------------------------------------
-
     # ------------------------------------------------------------ la misión
 
     def plan_mission(self, origins, hoop, goal):
         """origins: dron -> posición en el piso (ORIGEN). goal: punto (x, y, z).
 
-        Secuencia: DESPEGAR (cada uno sobre su pad) -> ARMAR_FORMACION (ahí arriba) -> tramo de
-        ida hasta el OBJETIVO -> HOVER_OBJETIVO -> tramo de vuelta hasta arriba de los ORIGEN ->
+        Secuencia: DESPEGAR (cada uno sobre su pad) -> ARMAR_FORMACION (ahí arriba) ->
+        FORMACION_QUIETA -> tramo de ida hasta el OBJETIVO -> HOVER_OBJETIVO -> tramo de vuelta hasta arriba de los ORIGEN ->
         SEPARARSE (cada uno sobre su ORIGEN) -> ATERRIZAR.
 
-        La formación tiene siempre la misma orientación (mirando hacia la VENTANA desde el lado
-        de los ORIGEN) y los viajes en formación son traslaciones puras: así las distancias entre
-        drones no cambian mientras viajan (consigna 4.2: entre 0,25 y 0,30 m).
+        La formación se arma mirando hacia la VENTANA desde el lado de los ORIGEN y los viajes en
+        formación son movimientos rígidos (traslaciones, o traslación más giro si
+        formation_spin_deg no es 0): así las distancias entre drones no cambian mientras viajan
+        (consigna 4.2: entre 0,25 y 0,30 m).
         """
         p = self.p
         origins = {d: np.asarray(v, dtype=float) for d, v in origins.items()}
@@ -303,8 +307,8 @@ class Planner:
         steps = [Step('DESPEGAR', TAKEOFF, above,
                       max(p.min_duration, PEAK_FACTOR * p.flight_height / p.v_max), 'ida')]
         # Consigna 3.1.1: alcanzar los 0,5 m antes de avanzar. Un rato quieto ahí arriba.
-        if p.settle_time > 0:
-            steps.append(Step('ESTABILIZAR', HOVER, dict(above), p.settle_time, 'ida'))
+        if p.takeoff_settle_time > 0:
+            steps.append(Step('ESTABILIZAR', HOVER, dict(above), p.takeoff_settle_time, 'ida'))
 
         # Formación arriba de los ORIGEN: se prueba cada reparto de lugares hasta uno seguro.
         formation_steps, current = [], dict(above)
@@ -315,7 +319,7 @@ class Planner:
                 break
         else:
             current = self._assignments(above, place(origins_centroid, e, offs))[0]
-        steps += formation_steps
+        steps += formation_steps + self._settle_formation(current, 'ida')
 
         steps += self._rest(current, origins, hoop, goal, e, goal_hover_done=False)
         plan = Plan(steps)
@@ -349,11 +353,17 @@ class Planner:
             if wall_side(centroid, c, normal) != wall_side(destination, c, normal):
                 new_targets, current = self.plan_segment(current, hoop, destination, phase, e, closing=closing)
             else:
-                travel = self._translate('IR_AL_DESTINO', current, destination, phase)
-                new_targets = [travel] if travel else []
-                end = travel.targets if travel else dict(current)
-                extra, _ = closing(end) if closing else ([], True)
-                new_targets += extra
+                options = []
+                for rotation in self._spin_options(len(current)):
+                    travel = self._translate(self._travel_name(phase), current, destination, phase,
+                                             rotation)
+                    candidate = [travel] if travel else []
+                    end = travel.targets if travel else dict(current)
+                    extra, ok = closing(end) if closing else ([], True)
+                    options.append(candidate + extra)
+                    if ok:
+                        break
+                new_targets = options[-1] if ok else options[0]
                 current = dict(new_targets[-1].targets) if new_targets else dict(current)
             steps.extend(new_targets)
 
@@ -415,21 +425,60 @@ class Planner:
                 break
         if form_positions is None:
             raise InvalidPlan(['no hay forma segura de reacomodar la formación'])
+        steps += self._settle_formation(form_positions, 'ida' if not goal_hover_done else 'vuelta')
         steps += self._rest(form_positions, origins, hoop, goal, e, goal_hover_done)
         plan = Plan(steps)
         self.validate(plan, current, hoop)
         return plan
 
-    def _translate(self, name, current, center, phase):
-        """Traslación pura de la formación: el centroide va a `center`."""
-        delta = np.asarray(center, dtype=float) - np.mean(list(current.values()), axis=0)
-        return self._goto(name, current, {d: current[d] + delta for d in current}, phase)
+    def _settle_formation(self, positions, phase):
+        """FORMACION_QUIETA: un rato quietos en la formación recién armada (con 2 o más drones)."""
+        if len(positions) < 2 or self.p.formation_settle_time <= 0:
+            return []
+        return [Step('FORMACION_QUIETA', HOVER, dict(positions), self.p.formation_settle_time,
+                     phase)]
+
+    @staticmethod
+    def _travel_name(phase):
+        """Viaje en formación hasta el destino: el OBJETIVO a la ida, arriba de los pads a la vuelta."""
+        return 'IR_AL_OBJETIVO' if phase == 'ida' else 'VOLVER_A_LOS_PADS'
+
+    def _spin_options(self, n):
+        """Giros posibles para un viaje [rad]: el pedido y los que le suman una vuelta de
+        simetría de la formación (120° el triángulo, 180° la línea), en el mismo sentido."""
+        spin = self.p.formation_spin_deg
+        if n < 2 or abs(spin) < 1e-9:
+            return [0.0]
+        kind = self.p.formation
+        if kind == 'auto':
+            kind = {2: 'line', 3: 'triangle'}.get(n, 'line')
+        symmetry = 3 if kind == 'triangle' else 2
+        step = math.copysign(360.0 / symmetry, spin)
+        return [math.radians(spin + k * step) for k in range(symmetry)]
+
+    def _translate(self, name, current, center, phase, rotation=None):
+        """Viaje de la formación: el centroide va en línea recta a `center`.
+
+        Sin giro (formation_spin_deg = 0) es una traslación pura. Con giro, la formación además
+        rota formation_spin_deg sobre su centro mientras viaja. En los dos casos es un movimiento
+        rígido: las distancias entre drones no cambian en ningún momento.
+        """
+        center0 = np.mean(list(current.values()), axis=0)
+        delta = np.asarray(center, dtype=float) - center0
+        if rotation is None:
+            rotation = self._spin_options(len(current))[0]
+        if abs(rotation) < 1e-9:
+            return self._goto(name, current, {d: current[d] + delta for d in current}, phase)
+        targets = {d: center0 + delta + rotate_z(current[d] - center0, rotation) for d in current}
+        length = travel_length(current, targets, rotation)
+        return Step(name, GOTO, targets, self.duration_for(length), phase, rotation=rotation)
 
     def plan_segment(self, current, hoop, destination_center, phase, e_form, closing=None):
         """Pasos para llevar la formación desde `current` hasta el otro lado del aro.
 
-        IR_A_A (traslación) -> ARMAR_FILA -> ESPERAR_ARO_QUIETO -> CRUZAR -> REARMAR_FORMACION
-        -> IR_AL_DESTINO (traslación hasta `destination_center`) [-> closing(posiciones)].
+        IR_A_LA_VENTANA (hasta el punto A) -> ARMAR_FILA -> ESPERAR_ARO_QUIETO -> CRUZAR ->
+        REARMAR_FORMACION -> FORMACION_QUIETA -> IR_AL_OBJETIVO o VOLVER_A_LOS_PADS (hasta
+        `destination_center`) [-> closing(posiciones)].
         `e_form` es la orientación fija de la formación. Devuelve (pasos, posiciones finales).
         Sirve también para replanificar a mitad de camino.
         """
@@ -451,36 +500,47 @@ class Planner:
         b = c + (p.d_pre + (n - 1) * p.line_spacing / 2) * e  # punto B: centro de la fila al salir
         offs = formation_offsets(n, p.formation, p.s_form)
 
-        to_a = self._translate('IR_A_A', current, a, phase)
-        steps_a = [to_a] if to_a else []
-        at_a = to_a.targets if to_a else dict(current)
-
         # El orden de la fila decide quién sale primero del otro lado, y el lugar de cada uno
         # en la formación de B decide quién queda dónde en el destino (y, a la vuelta, si
         # cada uno puede llegar seguro a su pad). Se eligen juntos: se prueban las combinaciones
-        # de la más corta a la más larga hasta que todos los movimientos son seguros.
+        # de la más corta a la más larga hasta que todos los movimientos son seguros. Si la
+        # formación gira, también se prueba cuánto gira en cada viaje (ver _spin_options).
         first, chosen = None, None
-        for line in self._assignments(at_a, line_before):
-            line_steps, ok_line = self._move('ARMAR_FILA', at_a, line, phase, e, hoop)
-            if not ok_line and first is not None:
-                continue
-            crossing = {d: line[d] + path_length * e for d in line}
-            wait_and_cross = [
-                Step('ESPERAR_ARO_QUIETO', WAIT_HOOP, dict(line), 0.0, phase, True),
-                Step('CRUZAR', GOTO, crossing, self.duration_for(path_length), phase, True)]
-            for form_b in self._assignments(crossing, place(b, e_form, offs)):
-                steps_b, ok_b = self._move('REARMAR_FORMACION', crossing, form_b, phase,
-                                            e, hoop)
-                travel = self._translate('IR_AL_DESTINO', form_b, destination_center, phase)
-                steps_d = [travel] if travel else []
-                end = travel.targets if travel else form_b
-                steps_c, ok_c = closing(end) if closing else ([], True)
-                candidate = (steps_a + line_steps + wait_and_cross + steps_b + steps_d +
-                             steps_c)
-                if first is None:
-                    first = candidate
-                if ok_line and ok_b and ok_c:
-                    chosen = candidate
+        spins = self._spin_options(n)
+        for spin_a in spins:
+            to_a = self._translate('IR_A_LA_VENTANA', current, a, phase, spin_a)
+            steps_a = [to_a] if to_a else []
+            at_a = to_a.targets if to_a else dict(current)
+            for line in self._assignments(at_a, line_before):
+                line_steps, ok_line = self._move('ARMAR_FILA', at_a, line, phase, e, hoop)
+                if not ok_line and first is not None:
+                    continue
+                crossing = {d: line[d] + path_length * e for d in line}
+                wait_and_cross = [
+                    Step('ESPERAR_ARO_QUIETO', WAIT_HOOP, dict(line), 0.0, phase, True),
+                    Step('CRUZAR', GOTO, crossing, self.duration_for(path_length), phase, True)]
+                for form_b in self._assignments(crossing, place(b, e_form, offs)):
+                    steps_b, ok_b = self._move('REARMAR_FORMACION', crossing, form_b, phase,
+                                                e, hoop)
+                    steps_b += self._settle_formation(form_b, phase)
+                    for spin_d in spins:
+                        travel = self._translate(self._travel_name(phase), form_b, destination_center,
+                                                 phase, spin_d)
+                        steps_d = [travel] if travel else []
+                        end = travel.targets if travel else form_b
+                        steps_c, ok_c = closing(end) if closing else ([], True)
+                        candidate = (steps_a + line_steps + wait_and_cross + steps_b + steps_d +
+                                     steps_c)
+                        if first is None:
+                            first = candidate
+                        if ok_line and ok_b and ok_c:
+                            chosen = candidate
+                            break
+                        if not ok_b:
+                            break  # girar distinto no arregla el REARMAR
+                    if chosen:
+                        break
+                if chosen:
                     break
             if chosen:
                 break
@@ -553,6 +613,8 @@ class Planner:
         current = {d: np.asarray(v, dtype=float) for d, v in origins.items()}
         for step in plan.steps:
             begin, end = current, step.targets
+            if abs(step.rotation) > 1e-9:
+                reasons += self._check_spin(step, begin, c, n, lo, hi)
             for d in end:
                 q = end[d]
                 if step.kind != LAND:
@@ -570,15 +632,15 @@ class Planner:
                         step.kind == GOTO:
                     reasons.append(f'{step.name}: {d} queda a menos de {p.wall_clearance} m '
                                    f'de la pared')
-            sep = min_pair_distance(begin, end)
+            sep = min_pair_distance(begin, end, rotation=step.rotation)
             if sep < p.min_separation - 1e-9:
                 reasons.append(f'{step.name}: dos drones quedan a {sep:.2f} m '
                                f'(mínimo {p.min_separation})')
-            pair = below_another(begin, end, p.downwash_radius)
+            pair = below_another(begin, end, p.downwash_radius, rotation=step.rotation)
             if pair:
                 reasons.append(f'{step.name}: {pair[0]} pasa por debajo de {pair[1]}')
             if step.kind == GOTO and step.duration > 0:
-                dist = max(float(np.linalg.norm(end[d] - begin[d])) for d in end)
+                dist = travel_length(begin, end, step.rotation)
                 if PEAK_FACTOR * dist / step.duration > p.v_max + 1e-6:
                     reasons.append(f'{step.name}: supera v_max')
             current = dict(end)
@@ -591,6 +653,22 @@ class Planner:
                     reasons.append(f'CRUZAR: {d} no pasa por el centro del aro')
         if reasons:
             raise InvalidPlan(reasons)
+
+    def _check_spin(self, step, begin, c, n, lo, hi):
+        """En un paso que gira, los drones no van en línea recta: se revisa todo el recorrido
+        (y no solo el final) contra el ENTORNO y la pared."""
+        reasons = []
+        drones = list(step.targets)
+        pos = sweep(begin, step.targets, step.rotation)
+        for k, d in enumerate(drones):
+            path = pos[:, k]
+            if np.any(path[:, :2] < lo[:2]) or np.any(path[:, :2] > hi[:2]):
+                reasons.append(f'{step.name}: {d} sale del geofence mientras la formación gira')
+            dist = np.abs((path - c) @ n)
+            if np.min(dist) < self.p.wall_clearance - 1e-9:
+                reasons.append(f'{step.name}: {d} se acerca a {np.min(dist):.2f} m de la pared '
+                               f'mientras la formación gira')
+        return reasons
 
 
 # ------------------------------------------------------------------ distancias en un movimiento
@@ -611,20 +689,73 @@ def point_line_distance(point, a, b):
     return float(np.linalg.norm(a + t * ab - point))
 
 
-def min_pair_distance(start, end, samples=101):
-    """Distancia mínima entre drones durante un paso sincronizado y en línea recta."""
+def rotate_z(v, angle):
+    """Rota `v` (x, y, z) un ángulo `angle` [rad] alrededor del eje z."""
+    c, s = math.cos(angle), math.sin(angle)
+    return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]])
+
+
+def _rigid(start, end, rotation, s):
+    """Posiciones de un paso que gira, en las fracciones `s` (de 0 a 1): (muestras, drones, 3).
+
+    El centro de la formación va en línea recta del centro inicial al final, y cada dron
+    conserva su offset respecto del centro, rotado s·rotation.
+    """
+    drones = list(end)
+    a = np.array([start[d] for d in drones])
+    c0 = a.mean(axis=0)
+    c1 = np.array([end[d] for d in drones]).mean(axis=0)
+    offsets = a - c0
+    phi = np.asarray(s, dtype=float)[:, None] * rotation             # (muestras, 1)
+    cos, sin = np.cos(phi), np.sin(phi)
+    x = cos * offsets[None, :, 0] - sin * offsets[None, :, 1]
+    y = sin * offsets[None, :, 0] + cos * offsets[None, :, 1]
+    rotated = np.stack([x, y, np.broadcast_to(offsets[None, :, 2], x.shape)], axis=2)
+    return c0 + np.asarray(s, dtype=float)[:, None, None] * (c1 - c0) + rotated
+
+
+def sweep(start, end, rotation=0.0, samples=101):
+    """Posiciones de todos los drones a lo largo de un paso: (muestras, drones, 3).
+
+    Sin giro, cada dron va en línea recta de `start` a `end` (todos sincronizados). Con giro,
+    ver `_rigid`. Las columnas siguen el orden de `end`.
+    """
+    s = np.linspace(0.0, 1.0, samples)
+    if abs(rotation) > 1e-9:
+        return _rigid(start, end, rotation, s)
+    drones = list(end)
+    a = np.array([start[d] for d in drones])
+    b = np.array([end[d] for d in drones])
+    return a[None] + s[:, None, None] * (b - a)[None]
+
+
+def travel_length(start, end, rotation=0.0):
+    """Cota del camino más largo de un dron en el paso: con eso se calcula la duración.
+
+    Sin giro es la recta más larga. Con giro, el centro avanza |Δc| y el dron más alejado del
+    centro recorre como mucho |rotation|·r de arco: la velocidad nunca pasa de la suma.
+    """
+    drones = list(end)
+    a = np.array([start[d] for d in drones])
+    b = np.array([end[d] for d in drones])
+    if abs(rotation) < 1e-9:
+        return float(np.max(np.linalg.norm(b - a, axis=1)))
+    shift = float(np.linalg.norm(b.mean(axis=0) - a.mean(axis=0)))
+    radius = float(np.max(np.linalg.norm((a - a.mean(axis=0))[:, :2], axis=1)))
+    return shift + abs(rotation) * radius
+
+
+def min_pair_distance(start, end, samples=101, rotation=0.0):
+    """Distancia mínima entre drones durante un paso sincronizado (recto o girando)."""
     drones = list(end)
     if len(drones) < 2:
         return math.inf
-    a = np.array([start[d] for d in drones])
-    b = np.array([end[d] for d in drones])
-    s = np.linspace(0.0, 1.0, samples)[:, None, None]
-    pos = a[None] + s * (b - a)[None]                       # (muestras, drones, 3)
+    pos = sweep(start, end, rotation, samples)               # (muestras, drones, 3)
     i, j = np.triu_indices(len(drones), k=1)
     return float(np.min(np.linalg.norm(pos[:, i] - pos[:, j], axis=2)))
 
 
-def below_another(start, end, radius, dz_min=0.05, samples=101):
+def below_another(start, end, radius, dz_min=0.05, samples=101, rotation=0.0):
     """Primer par (de abajo, de arriba) en que un dron queda debajo de otro durante el paso.
 
     "Debajo" es a menos de `radius` en horizontal y más bajo que `dz_min`: ahí lo afecta la
@@ -633,10 +764,7 @@ def below_another(start, end, radius, dz_min=0.05, samples=101):
     drones = list(end)
     if len(drones) < 2:
         return None
-    a = np.array([start[d] for d in drones])
-    b = np.array([end[d] for d in drones])
-    s = np.linspace(0.0, 1.0, samples)[:, None, None]
-    pos = a[None] + s * (b - a)[None]
+    pos = sweep(start, end, rotation, samples)
     for i, j in itertools.combinations(range(len(drones)), 2):
         horiz = np.linalg.norm(pos[:, i, :2] - pos[:, j, :2], axis=1)
         dz = pos[:, i, 2] - pos[:, j, 2]
@@ -684,3 +812,29 @@ def sample(start, end, duration, t):
     delta = np.asarray(end, dtype=float) - start
     s, ds, dds = profile(t, duration)
     return start + s * delta, ds * delta, dds * delta
+
+
+def sample_step(start, step, t):
+    """Posición, velocidad y aceleración de cada dron en el instante t de un paso GOTO.
+
+    `start`: dron -> posición al empezar el paso. Devuelve dron -> (pos, vel, acc). Si el paso
+    gira, el centro sigue el mismo perfil que un tramo recto y el ángulo también: φ = s·rotation.
+    """
+    if abs(step.rotation) < 1e-9:
+        return {d: sample(start[d], step.targets[d], step.duration, t) for d in step.targets}
+    drones = list(step.targets)
+    c0 = np.mean([np.asarray(start[d], dtype=float) for d in drones], axis=0)
+    c1 = np.mean([np.asarray(step.targets[d], dtype=float) for d in drones], axis=0)
+    s, ds, dds = profile(t, step.duration)
+    phi, w = s * step.rotation, step.rotation
+    out = {}
+    for d in drones:
+        o = np.asarray(start[d], dtype=float) - c0
+        o_flat = np.array([o[0], o[1], 0.0])
+        r = rotate_z(o_flat, phi)                       # offset rotado
+        dr = rotate_z(o_flat, phi + math.pi / 2)        # su derivada respecto de φ
+        pos = c0 + s * (c1 - c0) + r + np.array([0.0, 0.0, o[2]])
+        vel = ds * ((c1 - c0) + w * dr)
+        acc = dds * ((c1 - c0) + w * dr) - (ds * w) ** 2 * r
+        out[d] = (pos, vel, acc)
+    return out

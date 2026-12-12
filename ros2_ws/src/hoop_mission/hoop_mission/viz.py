@@ -16,6 +16,7 @@ import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from builtin_interfaces.msg import Duration
+from geometry_msgs.msg import PointStamped
 from rclpy.node import Node
 from std_msgs.msg import String
 from visualization_msgs.msg import Marker, MarkerArray
@@ -26,6 +27,8 @@ from hoop_mission.viz_markers import (DRONE_COLORS, color, coordinates, marker, 
                                       text_marker)
 
 AIRBORNE_Z = 0.15  # [m] por encima, el dron está volando
+PAD_DIAMETER = 0.12  # [m] disco del pad de cada dron
+PAD_BELOW = 0.03     # [m] el disco va debajo del cero (que es el centro del dron apoyado)
 CRAZYFLIE_MESH = 'package://crazyflie_description/urdf/cf2_assembly_with_props.dae'
 
 
@@ -44,6 +47,7 @@ class Viz(Node):
         self.mission_state = ''
         self.active_drones = None  # drones del nivel actual (None: todos)
         self.emergency = ''
+        self.pad_zeros = {}        # dron -> cero que midió la misión (dónde despega)
         self.mocap = shared.MocapInput(
             self, shared.param_value(self, 'drones'),
             on_drone=lambda d, m: self.drone_poses.__setitem__(d, m.pose),
@@ -57,6 +61,12 @@ class Viz(Node):
             shared.QOS_LATCHED)
         self.create_subscription(String, shared.param_value(self, 'emergency_topic'),
                                  lambda m: setattr(self, 'emergency', m.data), shared.QOS_LATCHED)
+        for d in shared.param_value(self, 'drones'):
+            self.create_subscription(
+                PointStamped, shared.PAD_ZERO_TOPIC.format(name=d),
+                lambda m, d=d: self.pad_zeros.__setitem__(d, np.array([m.point.x, m.point.y,
+                                                                       m.point.z])),
+                shared.QOS_LATCHED)
         self.goal = shared.Goal(self)
         self.pub_markers = self.create_publisher(MarkerArray, '/mission/markers', 10)
         self.create_timer(0.1, self.draw)
@@ -69,6 +79,7 @@ class Viz(Node):
         if self.hoop_pose is not None:
             markers += self._hoop_and_wall(frame, stamp, params)
         markers += self._goal(frame, stamp)
+        markers += self._pads(frame, stamp)
         markers += self._drones(frame, stamp)
         markers += self._distances(frame, stamp, params)
         markers += self._status(frame, stamp, params)
@@ -146,6 +157,24 @@ class Viz(Node):
         label = text_marker(frame, stamp, 'objetivo_txt', np.array(g) + [0, 0, 0.35],
                             f'OBJETIVO {coordinates(g)}', (0.9, 0.6, 0.1), 0.08)
         return [m, label]
+
+    def _pads(self, frame, stamp):
+        """El pad de cada dron: un disco de su color en el cero que midió la misión, apenas
+        debajo del dron apoyado, y su nombre al lado."""
+        markers = []
+        drones = list(shared.param_value(self, 'drones'))
+        for d, zero in sorted(self.pad_zeros.items()):
+            i = drones.index(d) if d in drones else 0
+            rgb = DRONE_COLORS[i % len(DRONE_COLORS)]
+            disc = marker(frame, stamp, 'pads', Marker.CYLINDER, i)
+            disc.pose.position = point(zero - [0, 0, PAD_BELOW])
+            disc.scale.x = disc.scale.y = PAD_DIAMETER
+            disc.scale.z = 0.005
+            disc.color = color(*rgb, 0.45)
+            label = text_marker(frame, stamp, f'pad_txt_{d}',
+                                zero + [PAD_DIAMETER, 0, -PAD_BELOW], f'pad {d}', rgb, 0.05)
+            markers += [disc, label]
+        return markers
 
     def _drones(self, frame, stamp):
         """Cada dron con el modelo 3D del Crazyflie en su pose real, y su nombre en su color."""

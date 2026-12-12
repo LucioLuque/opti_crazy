@@ -9,10 +9,10 @@ mkdir -p "$output"
 
 # nombre | estado en el que se provoca | comando que la provoca
 cases=(
-  "pose_perdida|IR_A_A|ros2 param set /fake_mocap drop_pose cf1"
+  "pose_perdida|IR_A_LA_VENTANA|ros2 param set /fake_mocap drop_pose cf1"
   "pared|CRUZAR|ros2 param set /virtual_scene hoop_x 0.6"
-  "entorno|IR_A_A|ros2 param set /safety geofence_max '[2.0, -0.6, 2.0]'"
-  "distancia|IR_AL_DESTINO|ros2 param set /safety min_distance 0.3"
+  "entorno|IR_A_LA_VENTANA|ros2 param set /safety geofence_max '[2.0, -0.6, 2.0]'"
+  "distancia|IR_AL_OBJETIVO|ros2 param set /safety min_distance 0.3"
   "operador|HOVER_OBJETIVO|ros2 service call /safety/abort std_srvs/srv/Trigger"
 )
 

@@ -14,6 +14,8 @@ Opciones para el laboratorio. Lo virtual lo publica el nodo virtual_scene y se a
                          arranca donde dice la sección `virtual_scene` de lab.yaml.
     virtual_goal:=true   OBJETIVO virtual en /virtual_scene/goal, en vez de quedar fijo en `goal`;
                          arranca en `goal` de lab.yaml.
+    offset_correction:=false   sin la corrección del corrimiento de cada dron (lab.yaml la
+                         activa; ver offset.py).
 
 Antes de arrancar, con la misión ya lanzada, revisar que todo esté conectado con:
     ros2 run hoop_mission preflight
@@ -33,10 +35,21 @@ from launch_ros.actions import Node
 
 
 def parse_levels(levels_arg, drones):
-    """Niveles: 'auto' (cf1, después cf1,cf2, después todos) o a mano, separados por ';'
-    (ej. 'cf1;cf1,cf2'). Vacío = una sola misión con todos."""
+    """Niveles: 'auto' (cf1, después cf2,cf3, después todos) o a mano, separados por ';'
+    (ej. 'cf1;cf2,cf3'). Vacío = una sola misión con todos.
+
+    En 'auto', el nivel k vuela con los k drones que menos volaron hasta ahí (a igualdad, en el
+    orden de `drones`), así se reparte la batería: con 3 drones el nivel 2 es cf2,cf3 y no cf1,cf2."""
     if levels_arg == 'auto':
-        return [','.join(drones[:k]) for k in range(1, len(drones) + 1)]
+        flights = {d: 0 for d in drones}
+        levels = []
+        for k in range(1, len(drones) + 1):
+            chosen = sorted(drones, key=lambda d: (flights[d], drones.index(d)))[:k]
+            chosen.sort(key=drones.index)
+            for d in chosen:
+                flights[d] += 1
+            levels.append(','.join(chosen))
+        return levels
     return [level for level in levels_arg.split(';') if level.strip()]
 
 
@@ -59,6 +72,12 @@ def nodes(context):
     virtual_goal = arg('virtual_goal').lower() == 'true'
 
     common = [arg('params'), {'drones': drones}]
+    # Formación que gira en cada viaje [°] (0 = no gira). Vacío: lo que diga el yaml.
+    if arg('formation_spin_deg'):
+        common.append({'formation_spin_deg': float(arg('formation_spin_deg'))})
+    # Corrección del corrimiento de cada dron con la pose (true/false). Vacío: lo que diga el yaml.
+    if arg('offset_correction'):
+        common.append({'offset_correction': arg('offset_correction').lower() == 'true'})
     # Si son virtuales, pisan los tópicos por defecto (los reales).
     if virtual_hoop:
         common.append({'hoop_topic': '/virtual_scene/hoop'})
@@ -106,6 +125,8 @@ def generate_launch_description():
         DeclareLaunchArgument('level_pause', default_value='2.0'),
         # false: un solo /mission/start; los niveles siguientes arrancan solos después de la pausa.
         DeclareLaunchArgument('wait_start_between_levels', default_value='false'),
+        DeclareLaunchArgument('formation_spin_deg', default_value=''),
+        DeclareLaunchArgument('offset_correction', default_value=''),
         DeclareLaunchArgument('virtual_hoop', default_value='false'),
         DeclareLaunchArgument('virtual_goal', default_value='false'),
         DeclareLaunchArgument('rviz', default_value='true'),

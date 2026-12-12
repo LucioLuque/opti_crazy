@@ -35,6 +35,7 @@ from rosidl_runtime_py.utilities import get_message
 from hoop_mission.geometry import hoop_normal
 from hoop_mission.planner import Params, below_another
 from hoop_mission.shared import (ACTIVE_DRONES_TOPIC, FORMATION_STATES, GEOFENCE_TOPIC,
+                                 OLD_FORMATION_STATES,
                                  STATE_TOPIC, hoop_topic_variants, state_name)
 
 EMERGENCY_TOPIC = '/mission/emergency'
@@ -45,7 +46,10 @@ OLD_EMERGENCY_TOPIC = '/mision/emergencia'
 OLD_GOAL_TOPIC = '/escenario/objetivo'
 
 # Estados de la misión en los que nadie vuela.
-GROUNDED_STATES = ('ESPERANDO_DATOS', 'PLAN_INVALIDO', 'LISTO', 'ARMAR', 'FIN', 'ENTRE_NIVELES', '')
+# Estados que cierran un nivel y cuánto se sigue mirando después de ellos [s].
+LEVEL_END = ('FIN', 'ENTRE_NIVELES')
+LEVEL_END_MARGIN = 1.0
+GROUNDED_STATES = ('ESPERANDO_DATOS', 'PLAN_INVALIDO', 'LISTO', 'ARMAR_MOTORES', 'ARMAR', 'FIN', 'ENTRE_NIVELES', '')
 
 
 # ------------------------------------------------------------------ utilidades
@@ -104,8 +108,8 @@ def parse_args(argv):
     ap.add_argument('--pose-topic', default='/vrpn_mocap/{name}/pose')
     ap.add_argument('--hoop-topic', default='/vrpn_mocap/ventana1/pose')
     ap.add_argument('--poses-array-topic', default='/poses',
-                    help='respaldo: si en el bag faltan las poses de un dron o la VENTANA, se toman '
-                         'de este NamedPoseArray (vacío = sin respaldo)')
+                    help='respaldo: si en el bag faltan las poses de un dron o la VENTANA, '
+                         'se toman de este NamedPoseArray (vacío = sin respaldo)')
     ap.add_argument('--hoop-normal-axis', default='x')
     ap.add_argument('--hoop-radius', type=float, default=0.3)
     ap.add_argument('--goal', type=float, nargs=3, default=[0.0, 1.5, 1.0])
@@ -220,6 +224,12 @@ def main(argv=None):
     failures = 0
     for idx, (number, total, active, t0) in enumerate(levels):
         t1 = levels[idx + 1][3] if idx + 1 < len(levels) else math.inf
+        # El nivel termina un poco después de su FIN o ENTRE_NIVELES: lo que sigue es gente
+        # moviendo drones con la mano (10/12: levantados a 1,2 m después del FIN).
+        t_end = next((t for t, text in states if t0 <= t < t1 and state_name(text) in LEVEL_END),
+                     None)
+        if t_end is not None:
+            t1 = min(t1, t_end + LEVEL_END_MARGIN)
 
         def in_level(items, t0=t0, t1=t1):
             return [x for x in items if t0 <= x[0] < t1]
@@ -403,15 +413,17 @@ class Run:
         a, xyz = self.args, self.xyz
         pairs = list(itertools.combinations(self.drones, 2))
         dist = {p: np.linalg.norm(xyz[p[0]] - xyz[p[1]], axis=1) for p in pairs}
-        m = np.isin(self.state_at, FORMATION_STATES)
+        m = np.isin(self.state_at, FORMATION_STATES + OLD_FORMATION_STATES)
         if m.any():
+            names = [n for n in FORMATION_STATES + OLD_FORMATION_STATES
+                     if np.isin(self.state_at, [n]).any()]
             d_min = min(float(dist[p][m].min()) for p in pairs)
             d_max = max(float(dist[p][m].max()) for p in pairs)
             # Sin --tol: la tolerancia es para el error al llegar a un punto; el rango de la
             # formación es el de la consigna.
             self.report.check(f'Formación entre {a.form_min} y {a.form_max} m',
                               d_min >= a.form_min - 1e-3 and d_max <= a.form_max + 1e-3,
-                              f'{d_min:.3f}-{d_max:.3f} m durante {", ".join(FORMATION_STATES)}')
+                              f'{d_min:.3f}-{d_max:.3f} m durante {", ".join(names)}')
         overall_min = min(float(dist[p][self.flying].min()) for p in pairs) \
             if self.flying.any() else math.inf
         self.report.check(f'Nunca a menos de {a.min_distance} m entre CF',

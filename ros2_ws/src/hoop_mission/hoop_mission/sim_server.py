@@ -13,11 +13,25 @@ No se modifica crazyswarm2: el backend se registra en sys.modules antes de arran
 (el servidor lo carga por nombre, como a cualquier otro backend) y lo demás se agrega
 reemplazando métodos de sus clases.
 
+Por dron (en crazyflies_sim.yaml, al lado de initial_position):
+  initial_yaw_deg  hacia dónde mira el dron apoyado [°]. En el lab los drones pueden quedar
+                   apoyados en cualquier ángulo; el takeoff los lleva a yaw 0 mientras suben.
+                   Por defecto 0 (mirando a +x).
+
 Parámetros extra del servidor (sección `sim`):
   lag              'fast': el dron no llega al instante al setpoint, lo sigue con este atraso
                    (primer orden, constante de tiempo en segundos)
   disturbance      'fast': perturbación aleatoria lenta sobre la posición (desvío típico, m),
                    como corrientes de aire
+  sag              'fast': cada dron vuela un poco más bajo que el setpoint, siempre lo mismo
+                   (sorteado al arrancar entre sag/4 y sag, en m). En los bags del lab todos los
+                   drones quedaron 0,4-2 cm por debajo en hover
+  drift            'fast': corrimiento horizontal de cada dron al despegar (m): un empuje fijo,
+                   de tamaño sorteado entre drift/2 y drift y dirección al azar, que el
+                   integrador del controlador va compensando despacio (ver drift_tau). En el lab
+                   cada dron termina el despegue corrido 4-7 cm y en 3 s lo corrige solo 1-2 cm
+                   (10/12 y 11/12). Al apoyarse, el integrador vuelve a cero
+  drift_tau        constante de tiempo de ese integrador [s]
   mass             'np': masa del modelo físico [kg]
   controller_mass  ctrlMel.mass del Mellinger simulado [kg] (solo importa con 'np')
   watchdog         los dos backends: imitar al firmware real cuando dejan de llegar setpoints de
@@ -62,6 +76,17 @@ class FastBackend:
         self.lag = float(sim.get('lag', 0.0))
         self.disturbance = float(sim.get('disturbance', 0.0))
         self.rng = random.Random(int(sim.get('seed', 0)) or None)
+        sag = float(sim.get('sag', 0.0))
+        self.sag = [self.rng.uniform(sag / 4, sag) if sag else 0.0 for _ in states]
+        drift = float(sim.get('drift', 0.0))
+        self.drift_tau = float(sim.get('drift_tau', 10.0))
+        self.drift = []
+        for _ in states:
+            size = self.rng.uniform(drift / 2, drift) if drift else 0.0
+            angle = self.rng.uniform(0, 2 * math.pi)
+            self.drift.append(size * np.array([math.cos(angle), math.sin(angle), 0.0]))
+        # Lo que el integrador del controlador ya compensó del empuje (vuelve a cero al apoyarse).
+        self.integral = [np.zeros(3) for _ in states]
         self.states = list(states)
         self.offset = [np.zeros(3) for _ in states]
         # Posición que sigue al setpoint con atraso, sin la perturbación (que se suma aparte).
@@ -80,7 +105,8 @@ class FastBackend:
         for i, desired in enumerate(states_desired):
             if not (any(desired.pos) or any(desired.vel)):
                 continue
-            if not self.lag and not self.disturbance:
+            if not self.lag and not self.disturbance and not any(self.sag) and \
+                    not any(d.any() for d in self.drift):
                 self.states[i] = desired
                 continue
             self.states[i] = self._imperfect_tracking(i, desired)
@@ -88,7 +114,8 @@ class FastBackend:
 
     def _imperfect_tracking(self, i, desired):
         """Atraso de primer orden + perturbación lenta (Ornstein-Uhlenbeck con constante de
-        tiempo de 2 s), sumada a la posición limpia."""
+        tiempo de 2 s) + empuje fijo que el integrador compensa despacio, sumados a la
+        posición limpia."""
         target = np.array(desired.pos, dtype=float)
         previous = np.array(self.states[i].pos, dtype=float)
         a = min(1.0, self.dt / self.lag) if self.lag else 1.0
@@ -101,6 +128,14 @@ class FastBackend:
         elif target[2] <= GROUND_Z:
             self.offset[i] = np.zeros(3)
         position = self.clean[i] + self.offset[i] * np.array([1.0, 1.0, 0.3])  # en z, más chica
+        if target[2] > GROUND_Z:
+            position[2] -= self.sag[i]
+            position += self.drift[i] - self.integral[i]
+            # El integrador empuja para el lado contrario al error respecto del setpoint.
+            self.integral[i] += (position - target) * np.array([1.0, 1.0, 0.0]) * \
+                self.dt / self.drift_tau
+        else:
+            self.integral[i] = np.zeros(3)
         position[2] = max(position[2], 0.0)
         velocity = (position - previous) / self.dt
         return State(pos=position, vel=velocity, quat=desired.quat, omega=desired.omega)
@@ -192,6 +227,26 @@ def firmware_watchdog():
 
 # ------------------------------------------------------------------ servidor
 
+def set_initial_yaw(server):
+    """Apoya cada dron con su initial_yaw_deg: el estado del backend (lo que ve el mocap) y el
+    del firmware simulado (de donde arranca el takeoff, que lleva el yaw a 0)."""
+    robots = server._ros_parameters.get('robots', {})
+    for i, (name, cf) in enumerate(server.cfs.items()):
+        yaw_deg = float(robots.get(name, {}).get('initial_yaw_deg', 0.0) or 0.0)
+        if not yaw_deg:
+            continue
+        yaw = math.radians(yaw_deg)
+        quat = np.array([math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)])  # (w, x, y, z)
+        backend = server.backend
+        if isinstance(backend, FastBackend):
+            backend.states[i] = State(pos=np.array(backend.states[i].pos), quat=quat)
+        elif hasattr(backend, 'uavs'):
+            backend.uavs[i].state.quat = quat
+        cf.state.attitude.yaw = yaw_deg   # el firmware usa grados
+        cf.cmdHl_yaw = yaw                # el high-level commander, radianes
+        server.get_logger().info(f'{name}: apoyado con yaw {yaw_deg:.0f}°')
+
+
 def extend_server():
     """Al crear los drones: activa el watchdog, pone ctrlMel.mass y ofrece /{name}/arm."""
     original_init = crazyflie_server.CrazyflieServer.__init__
@@ -216,6 +271,7 @@ def extend_server():
             self.create_service(Arm, f'{name}/arm',
                                 lambda req, res, name=name: on_arm(req, res, name))
             for name in self.cfs]
+        set_initial_yaw(self)
         if controller_mass and sim.get('controller') == 'mellinger':
             self.get_logger().info(f'Mellinger: ctrlMel.mass = {float(controller_mass) * 1000:.1f} g')
         if watchdog_on:
