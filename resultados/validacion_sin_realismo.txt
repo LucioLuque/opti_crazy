@@ -1,79 +1,94 @@
-Corrida: bash scripts/run_sim.sh resultados/sin_realismo levels:=auto
-Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento). Código del 06/12: arm antes de
-cada despegue, tópicos con los nombres del lab, paquete hoop_mission.
+Corrida: VALIDATE_ARGS="--tol 0.05" bash scripts/run_sim.sh resultados/sin_realismo levels:=auto
+Simulación sin imperfecciones (posiciones exactas, sin ruido ni viento). Código del 11/12: niveles
+cf1 -> cf2,cf3 -> los tres, yaw 0 en todo el vuelo, FORMACION_QUIETA al armar la formación.
+Parámetros de config/sim.yaml: los de la consigna, con el lado del triángulo (0,29) y las esperas
+del lab (3 s después del despegue, 2,5 s con la formación armada). Tolerancia de posición de 5 cm.
 
-[estado] ESPERANDO_DATOS [nivel 1/3: cf1]
-[estado] LISTO: 13 pasos, 59 s [nivel 1/3: cf1]
-[estado] ARMAR: cf1, 1.0 s [nivel 1/3: cf1]
-[estado] DESPEGAR: paso 1/13, ida, 3.6 s [nivel 1/3: cf1]
-[estado] ESTABILIZAR: paso 2/13, ida, 1.0 s [nivel 1/3: cf1]
-[estado] IR_A_A: paso 3/13, ida, 9.7 s [nivel 1/3: cf1]
-[estado] ESPERAR_ARO_QUIETO: paso 4/13, ida, 0.0 s [nivel 1/3: cf1]
-[estado] CRUZAR: paso 5/13, ida, 6.6 s [nivel 1/3: cf1]
-[estado] IR_AL_DESTINO: paso 6/13, ida, 7.7 s [nivel 1/3: cf1]
-[estado] HOVER_OBJETIVO: paso 7/13, ida, 2.0 s [nivel 1/3: cf1]
-[estado] IR_A_A: paso 8/13, vuelta, 7.7 s [nivel 1/3: cf1]
-[estado] ESPERAR_ARO_QUIETO: paso 9/13, vuelta, 0.0 s [nivel 1/3: cf1]
-[estado] CRUZAR: paso 10/13, vuelta, 6.6 s [nivel 1/3: cf1]
-[estado] IR_AL_DESTINO: paso 11/13, vuelta, 9.7 s [nivel 1/3: cf1]
-[estado] ESTABILIZAR: paso 12/13, vuelta, 1.0 s [nivel 1/3: cf1]
-[estado] ATERRIZAR: paso 13/13, vuelta, 3.0 s [nivel 1/3: cf1]
-[estado] ENTRE_NIVELES: nivel 1 completo, sigue el nivel 2 [nivel 1/3: cf1]
-[estado] ESPERANDO_DATOS [nivel 2/3: cf1,cf2]
-[estado] LISTO: 23 pasos, 70 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR: cf1,cf2, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 2/3: cf1,cf2]
-[estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR_FORMACION: paso 3/23, ida, 1.4 s [nivel 2/3: cf1,cf2]
-[estado] IR_A_A: paso 4/23, ida, 7.6 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR_FILA: paso 5/23, ida, 1.5 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR_FILA: paso 6/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] ESPERAR_ARO_QUIETO: paso 7/23, ida, 0.0 s [nivel 2/3: cf1,cf2]
-[estado] CRUZAR: paso 8/23, ida, 9.5 s [nivel 2/3: cf1,cf2]
-[estado] REARMAR_FORMACION: paso 9/23, ida, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] REARMAR_FORMACION: paso 10/23, ida, 1.5 s [nivel 2/3: cf1,cf2]
-[estado] IR_AL_DESTINO: paso 11/23, ida, 6.2 s [nivel 2/3: cf1,cf2]
-[estado] HOVER_OBJETIVO: paso 12/23, ida, 2.0 s [nivel 2/3: cf1,cf2]
-[estado] IR_A_A: paso 13/23, vuelta, 6.2 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR_FILA: paso 14/23, vuelta, 1.5 s [nivel 2/3: cf1,cf2]
-[estado] ARMAR_FILA: paso 15/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] ESPERAR_ARO_QUIETO: paso 16/23, vuelta, 0.0 s [nivel 2/3: cf1,cf2]
-[estado] CRUZAR: paso 17/23, vuelta, 9.5 s [nivel 2/3: cf1,cf2]
-[estado] REARMAR_FORMACION: paso 18/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] REARMAR_FORMACION: paso 19/23, vuelta, 1.5 s [nivel 2/3: cf1,cf2]
-[estado] IR_AL_DESTINO: paso 20/23, vuelta, 7.6 s [nivel 2/3: cf1,cf2]
-[estado] SEPARARSE: paso 21/23, vuelta, 1.4 s [nivel 2/3: cf1,cf2]
-[estado] ESTABILIZAR: paso 22/23, vuelta, 1.0 s [nivel 2/3: cf1,cf2]
-[estado] ATERRIZAR: paso 23/23, vuelta, 3.0 s [nivel 2/3: cf1,cf2]
-[estado] ENTRE_NIVELES: nivel 2 completo, sigue el nivel 3 [nivel 2/3: cf1,cf2]
-[estado] ESPERANDO_DATOS [nivel 3/3: cf1,cf2,cf3]
-[estado] LISTO: 23 pasos, 78 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR: cf1,cf2,cf3, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] DESPEGAR: paso 1/23, ida, 3.6 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ESTABILIZAR: paso 2/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR_FORMACION: paso 3/23, ida, 3.8 s [nivel 3/3: cf1,cf2,cf3]
-[estado] IR_A_A: paso 4/23, ida, 6.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR_FILA: paso 5/23, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR_FILA: paso 6/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ESPERAR_ARO_QUIETO: paso 7/23, ida, 0.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] CRUZAR: paso 8/23, ida, 12.4 s [nivel 3/3: cf1,cf2,cf3]
-[estado] REARMAR_FORMACION: paso 9/23, ida, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] REARMAR_FORMACION: paso 10/23, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
-[estado] IR_AL_DESTINO: paso 11/23, ida, 4.7 s [nivel 3/3: cf1,cf2,cf3]
-[estado] HOVER_OBJETIVO: paso 12/23, ida, 2.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] IR_A_A: paso 13/23, vuelta, 4.7 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR_FILA: paso 14/23, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ARMAR_FILA: paso 15/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ESPERAR_ARO_QUIETO: paso 16/23, vuelta, 0.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] CRUZAR: paso 17/23, vuelta, 12.4 s [nivel 3/3: cf1,cf2,cf3]
-[estado] REARMAR_FORMACION: paso 18/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] REARMAR_FORMACION: paso 19/23, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
-[estado] IR_AL_DESTINO: paso 20/23, vuelta, 6.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] SEPARARSE: paso 21/23, vuelta, 3.8 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ESTABILIZAR: paso 22/23, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] ATERRIZAR: paso 23/23, vuelta, 3.0 s [nivel 3/3: cf1,cf2,cf3]
-[estado] FIN: misión completa [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008307.889705272] [mission_manager]: [estado] ESPERANDO_DATOS [nivel 1/3: cf1]
+[INFO] [1797008307.995651831] [mission_manager]: [estado] ESPERANDO_DATOS: midiendo el cero de cf1 [nivel 1/3: cf1]
+[INFO] [1797008308.202243203] [mission_manager]: [estado] LISTO: 13 pasos, 61 s [nivel 1/3: cf1]
+[INFO] [1797008311.206733610] [mission_manager]: [estado] ARMAR_MOTORES: cf1, 1.0 s [nivel 1/3: cf1]
+[INFO] [1797008315.207500302] [mission_manager]: [estado] DESPEGAR: paso 1/13, ida, 3.6 s [nivel 1/3: cf1]
+[INFO] [1797008319.365622010] [mission_manager]: [estado] ESTABILIZAR: paso 2/13, ida, 3.0 s [nivel 1/3: cf1]
+[INFO] [1797008322.368723114] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 3/13, ida, 9.7 s [nivel 1/3: cf1]
+[INFO] [1797008332.113781995] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 4/13, ida, 0.0 s [nivel 1/3: cf1]
+[INFO] [1797008332.158081238] [mission_manager]: [estado] CRUZAR: paso 5/13, ida, 6.6 s [nivel 1/3: cf1]
+[INFO] [1797008338.785333788] [mission_manager]: [estado] IR_AL_OBJETIVO: paso 6/13, ida, 7.7 s [nivel 1/3: cf1]
+[INFO] [1797008346.474187810] [mission_manager]: [estado] HOVER_OBJETIVO: paso 7/13, ida, 2.0 s [nivel 1/3: cf1]
+[INFO] [1797008348.473968450] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 8/13, vuelta, 7.7 s [nivel 1/3: cf1]
+[INFO] [1797008356.166869119] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 9/13, vuelta, 0.0 s [nivel 1/3: cf1]
+[INFO] [1797008356.209329179] [mission_manager]: [estado] CRUZAR: paso 10/13, vuelta, 6.6 s [nivel 1/3: cf1]
+[INFO] [1797008362.805798097] [mission_manager]: [estado] VOLVER_A_LOS_PADS: paso 11/13, vuelta, 9.7 s [nivel 1/3: cf1]
+[INFO] [1797008372.527006473] [mission_manager]: [estado] ESTABILIZAR: paso 12/13, vuelta, 1.0 s [nivel 1/3: cf1]
+[INFO] [1797008373.531406420] [mission_manager]: [estado] ATERRIZAR: paso 13/13, vuelta, 3.0 s [nivel 1/3: cf1]
+[INFO] [1797008377.054176553] [mission_manager]: [estado] ENTRE_NIVELES: nivel 1 completo, sigue el nivel 2 [nivel 1/3: cf1]
+[INFO] [1797008379.077296702] [mission_manager]: [estado] ESPERANDO_DATOS [nivel 2/3: cf2,cf3]
+[INFO] [1797008379.137887268] [mission_manager]: [estado] LISTO: 26 pasos, 79 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008382.107706400] [mission_manager]: [estado] ARMAR_MOTORES: cf2,cf3, 1.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008386.102251128] [mission_manager]: [estado] DESPEGAR: paso 1/26, ida, 3.6 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008390.283504868] [mission_manager]: [estado] ESTABILIZAR: paso 2/26, ida, 3.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008393.283554749] [mission_manager]: [estado] ARMAR_FORMACION: paso 3/26, ida, 1.3 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008394.607395367] [mission_manager]: [estado] FORMACION_QUIETA: paso 4/26, ida, 2.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008397.145740566] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 5/26, ida, 7.6 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008404.743900685] [mission_manager]: [estado] ARMAR_FILA: paso 6/26, ida, 1.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008406.223435899] [mission_manager]: [estado] ARMAR_FILA: paso 7/26, ida, 1.1 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008407.305018633] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 8/26, ida, 0.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008407.346489148] [mission_manager]: [estado] CRUZAR: paso 9/26, ida, 9.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008416.826684374] [mission_manager]: [estado] REARMAR_FORMACION: paso 10/26, ida, 1.1 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008417.924400753] [mission_manager]: [estado] REARMAR_FORMACION: paso 11/26, ida, 1.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008419.403932484] [mission_manager]: [estado] FORMACION_QUIETA: paso 12/26, ida, 2.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008421.924406635] [mission_manager]: [estado] IR_AL_OBJETIVO: paso 13/26, ida, 6.2 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008428.127082020] [mission_manager]: [estado] HOVER_OBJETIVO: paso 14/26, ida, 2.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008430.124504589] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 15/26, vuelta, 6.2 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008436.325412749] [mission_manager]: [estado] ARMAR_FILA: paso 16/26, vuelta, 1.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008437.804470206] [mission_manager]: [estado] ARMAR_FILA: paso 17/26, vuelta, 1.1 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008438.884413659] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 18/26, vuelta, 0.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008438.927668176] [mission_manager]: [estado] CRUZAR: paso 19/26, vuelta, 9.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008448.403669828] [mission_manager]: [estado] REARMAR_FORMACION: paso 20/26, vuelta, 1.1 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008449.495191861] [mission_manager]: [estado] REARMAR_FORMACION: paso 21/26, vuelta, 1.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008450.974774491] [mission_manager]: [estado] FORMACION_QUIETA: paso 22/26, vuelta, 2.5 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008453.495276296] [mission_manager]: [estado] VOLVER_A_LOS_PADS: paso 23/26, vuelta, 7.6 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008461.093930569] [mission_manager]: [estado] SEPARARSE: paso 24/26, vuelta, 1.3 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008462.414285773] [mission_manager]: [estado] ESTABILIZAR: paso 25/26, vuelta, 1.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008463.414998804] [mission_manager]: [estado] ATERRIZAR: paso 26/26, vuelta, 3.0 s [nivel 2/3: cf2,cf3]
+[INFO] [1797008466.943910551] [mission_manager]: [estado] ENTRE_NIVELES: nivel 2 completo, sigue el nivel 3 [nivel 2/3: cf2,cf3]
+[INFO] [1797008468.957833699] [mission_manager]: [estado] ESPERANDO_DATOS [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008468.996416905] [mission_manager]: [estado] LISTO: 26 pasos, 87 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008471.956817806] [mission_manager]: [estado] ARMAR_MOTORES: cf1,cf2,cf3, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008475.955002323] [mission_manager]: [estado] DESPEGAR: paso 1/26, ida, 3.6 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008480.118675531] [mission_manager]: [estado] ESTABILIZAR: paso 2/26, ida, 3.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008483.136809789] [mission_manager]: [estado] ARMAR_FORMACION: paso 3/26, ida, 3.7 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008486.897530698] [mission_manager]: [estado] FORMACION_QUIETA: paso 4/26, ida, 2.5 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008489.418480520] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 5/26, ida, 6.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008495.417323097] [mission_manager]: [estado] ARMAR_FILA: paso 6/26, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008497.736945053] [mission_manager]: [estado] ARMAR_FILA: paso 7/26, ida, 1.1 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008498.815661918] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 8/26, ida, 0.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008498.864198049] [mission_manager]: [estado] CRUZAR: paso 9/26, ida, 12.4 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008511.269980705] [mission_manager]: [estado] REARMAR_FORMACION: paso 10/26, ida, 1.1 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008512.348721637] [mission_manager]: [estado] REARMAR_FORMACION: paso 11/26, ida, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008514.668718541] [mission_manager]: [estado] FORMACION_QUIETA: paso 12/26, ida, 2.5 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008517.207517601] [mission_manager]: [estado] IR_AL_OBJETIVO: paso 13/26, ida, 4.7 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008521.968235438] [mission_manager]: [estado] HOVER_OBJETIVO: paso 14/26, ida, 2.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008523.966890353] [mission_manager]: [estado] IR_A_LA_VENTANA: paso 15/26, vuelta, 4.7 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008528.727449732] [mission_manager]: [estado] ARMAR_FILA: paso 16/26, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008531.048254982] [mission_manager]: [estado] ARMAR_FILA: paso 17/26, vuelta, 1.1 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008532.126465864] [mission_manager]: [estado] ESPERAR_ARO_QUIETO: paso 18/26, vuelta, 0.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008532.172977897] [mission_manager]: [estado] CRUZAR: paso 19/26, vuelta, 12.4 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008544.600094637] [mission_manager]: [estado] REARMAR_FORMACION: paso 20/26, vuelta, 1.1 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008545.676871366] [mission_manager]: [estado] REARMAR_FORMACION: paso 21/26, vuelta, 2.3 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008547.996256114] [mission_manager]: [estado] FORMACION_QUIETA: paso 22/26, vuelta, 2.5 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008550.519256312] [mission_manager]: [estado] VOLVER_A_LOS_PADS: paso 23/26, vuelta, 6.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008556.515001593] [mission_manager]: [estado] SEPARARSE: paso 24/26, vuelta, 3.7 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008560.277859789] [mission_manager]: [estado] ESTABILIZAR: paso 25/26, vuelta, 1.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008561.305629282] [mission_manager]: [estado] ATERRIZAR: paso 26/26, vuelta, 3.0 s [nivel 3/3: cf1,cf2,cf3]
+[INFO] [1797008564.846395911] [mission_manager]: [estado] FIN: misión completa [nivel 3/3: cf1,cf2,cf3]
 
+[INFO] [1797008568.459418866] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
+[INFO] [1797008568.703728836] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
+[INFO] [1797008568.978030209] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
+[INFO] [1797008575.516265558] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
+[INFO] [1797008577.305454677] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
+[INFO] [1797008580.458868109] [rosbag2_storage]: Opened database 'resultados/sin_realismo/sin_realismo_0.db3' for READ_ONLY.
 Bag: resultados/sin_realismo
 Drones: cf1, cf2, cf3
 
@@ -93,9 +108,9 @@ Drones: cf1, cf2, cf3
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.6 cm; durante CRUZAR máximo 1.5 cm
+  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 2.1 cm; durante CRUZAR máximo 1.5 cm
 
-=== Nivel 2/3: cf1, cf2 ===
+=== Nivel 2/3: cf2, cf3 ===
 
   [OK] Misión completa                                    terminó
   [OK] Sin parada de emergencia                           ninguna
@@ -105,17 +120,17 @@ Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
   [OK] 2.0 s en el OBJETIVO                               2.00 s, a 0.000 m del OBJETIVO, se movió 0.000 m
   [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.000 m
   [OK] Aterrizaje en el ORIGEN                            error máximo: 0.000 m
-  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.828 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.818 m
   [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.000 m (radio útil 0.23 m)
-  [OK] Formación entre 0.25 y 0.3 m                       0.275-0.275 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
-  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.275 m
+  [OK] Formación entre 0.25 y 0.3 m                       0.286-0.291 m durante IR_A_LA_VENTANA, IR_AL_OBJETIVO, VOLVER_A_LOS_PADS, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.286 m
   [OK] Nadie vuela debajo de otro                         nunca
 
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.5 cm; durante CRUZAR máximo 1.5 cm
-  cf2: medio 0.4 cm, RMS 0.6 cm, máximo 1.5 cm; durante CRUZAR máximo 1.5 cm
+  cf2: medio 0.4 cm, RMS 0.6 cm, máximo 2.1 cm; durante CRUZAR máximo 1.5 cm
+  cf3: medio 0.4 cm, RMS 0.6 cm, máximo 1.9 cm; durante CRUZAR máximo 1.6 cm
 
 === Nivel 3/3: cf1, cf2, cf3 ===
 
@@ -127,15 +142,15 @@ Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
   [OK] 2.0 s en el OBJETIVO                               2.00 s, a 0.000 m del OBJETIVO, se movió 0.000 m
   [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.000 m
   [OK] Aterrizaje en el ORIGEN                            error máximo: 0.000 m
-  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.995 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.986 m
   [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.000 m (radio útil 0.23 m)
-  [OK] Formación entre 0.25 y 0.3 m                       0.275-0.275 m durante IR_A_A, IR_AL_DESTINO, HOVER_OBJETIVO
-  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.275 m
+  [OK] Formación entre 0.25 y 0.3 m                       0.280-0.300 m durante IR_A_LA_VENTANA, IR_AL_OBJETIVO, VOLVER_A_LOS_PADS, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.280 m
   [OK] Nadie vuela debajo de otro                         nunca
 
 Todos los requisitos se cumplen.
 
 Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
-  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
-  cf2: medio 0.4 cm, RMS 0.5 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
-  cf3: medio 0.4 cm, RMS 0.6 cm, máximo 1.7 cm; durante CRUZAR máximo 1.5 cm
+  cf1: medio 0.4 cm, RMS 0.6 cm, máximo 1.8 cm; durante CRUZAR máximo 1.8 cm
+  cf2: medio 0.3 cm, RMS 0.5 cm, máximo 2.1 cm; durante CRUZAR máximo 2.1 cm
+  cf3: medio 0.4 cm, RMS 0.6 cm, máximo 2.1 cm; durante CRUZAR máximo 2.1 cm
