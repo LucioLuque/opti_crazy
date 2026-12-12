@@ -25,9 +25,11 @@ ros2_ws/src/crazyswarm2/
 resultados/*.log
 resultados/*/
 
-# Material del traspaso y doc del lab (tiene credenciales): no se versiona
-notas_traspaso/
-
 # Logs de la misión en el lab (lab.launch.py log_dir)
 logs_lab/
 bags_crudos/
+
+# Videos: solo se versionan los montajes y su README (los originales y las herramientas no)
+videos/*
+!videos/montajes/
+!videos/README.md
