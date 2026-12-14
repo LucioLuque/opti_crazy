@@ -1,0 +1,74 @@
+Corrida: ros2 run hoop_mission validate_requirements bags_crudos/2026-12-12_13-10-37_presentacion --hoop-radius 0.2286 --tol 0.05
+Vuelo real del 12/12, la corrida de la presentación (bag bags/2026-12-12_13-10-37_presentacion.zip).
+Misión de 3 niveles (cf1; cf2,cf3; los tres) sin giro, con lab.yaml: lado del triángulo 0,29 m,
+3 s quietos después de despegar, 2,5 s con la formación armada y la corrección del corrimiento
+activada. Tolerancia de posición de 5 cm. La formación se valida contra el
+rango exacto de la consigna (0,25-0,30 m).
+
+ENTORNO de la misión (/mission/geofence): [-2.74642128944397, -2.0, 0.0] a [1.2535787105560303, 2.0, 2.0]
+Bag: bags_crudos/2026-12-12_13-10-37_presentacion
+Drones: cf1, cf2, cf3
+Tomado de /poses: cf1, cf2, cf3, VENTANA
+
+=== Nivel 1/3: cf1 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.562 m (fuera del despegue y el aterrizaje)
+  [OK] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.004 m
+  [OK] 2.0 s en el OBJETIVO                               2.04 s, a 0.031 m del OBJETIVO, se movió 0.016 m
+  [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.003 m
+  [OK] Aterrizaje en el ORIGEN                            error máximo: 0.026 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.482 m
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.006 m (radio útil 0.16 m)
+
+Todos los requisitos se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf1: medio 2.9 cm, RMS 3.1 cm, máximo 8.0 cm; durante CRUZAR máximo 4.5 cm
+
+=== Nivel 2/3: cf2, cf3 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.561 m (fuera del despegue y el aterrizaje)
+  [OK] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.028 m
+  [OK] 2.0 s en el OBJETIVO                               2.04 s, a 0.014 m del OBJETIVO, se movió 0.007 m
+  [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.022 m
+  [OK] Aterrizaje en el ORIGEN                            error máximo: 0.038 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.452 m
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.035 m (radio útil 0.16 m)
+  [FALLA] Formación entre 0.25 y 0.3 m                       0.253-0.310 m durante IR_A_LA_VENTANA, IR_AL_OBJETIVO, VOLVER_A_LOS_PADS, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.234 m
+  [OK] Nadie vuela debajo de otro                         nunca
+
+1 requisito(s) NO se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf2: medio 2.1 cm, RMS 2.4 cm, máximo 5.0 cm; durante CRUZAR máximo 3.9 cm
+  cf3: medio 2.7 cm, RMS 3.0 cm, máximo 7.8 cm; durante CRUZAR máximo 6.2 cm
+
+=== Nivel 3/3: cf1, cf2, cf3 ===
+
+  [OK] Misión completa                                    terminó
+  [OK] Sin parada de emergencia                           ninguna
+  [OK] Dentro del ENTORNO                                 siempre
+  [OK] Altura mínima 0.5 m en vuelo                       mínima 0.550 m (fuera del despegue y el aterrizaje)
+  [OK] Despegue a 0.5 m sobre el ORIGEN                   error máximo al terminar el despegue: 0.043 m
+  [OK] 2.0 s en el OBJETIVO                               2.04 s, a 0.028 m del OBJETIVO, se movió 0.006 m
+  [OK] Vuelta a 0.5 m sobre el ORIGEN                     error máximo al empezar el aterrizaje: 0.036 m
+  [FALLA] Aterrizaje en el ORIGEN                            error máximo: 0.065 m
+  [OK] Distancia a la PARED fuera de la VENTANA (0.33 m)  mínima 0.763 m (la VENTANA se movió hasta 0.05 m)
+  [OK] Cruce solo por la VENTANA                          máxima distancia al centro al cruzar: 0.044 m (radio útil 0.16 m)
+  [FALLA] Formación entre 0.25 y 0.3 m                       0.240-0.322 m durante IR_A_LA_VENTANA, IR_AL_OBJETIVO, VOLVER_A_LOS_PADS, HOVER_OBJETIVO
+  [OK] Nunca a menos de 0.15 m entre CF                   mínima 0.227 m
+  [OK] Nadie vuela debajo de otro                         nunca
+
+2 requisito(s) NO se cumplen.
+
+Error de seguimiento (pose real - setpoint de cmd_full_state), informativo:
+  cf1: medio 2.3 cm, RMS 2.7 cm, máximo 9.3 cm; durante CRUZAR máximo 4.2 cm
+  cf2: medio 2.1 cm, RMS 2.3 cm, máximo 4.8 cm; durante CRUZAR máximo 4.2 cm
+  cf3: medio 2.6 cm, RMS 2.8 cm, máximo 8.6 cm; durante CRUZAR máximo 6.4 cm

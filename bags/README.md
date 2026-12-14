@@ -18,6 +18,8 @@ el mismo nombre que el video de esa corrida (`videos/`).
 | `2026-12-10_19-05-35_todos_los_niveles_dist_029_exito.zip` | Misión completa de 3 niveles sin giro, `s_form` 0,29, persianas cerradas. 6 aterrizajes suaves; formación fuera de 0,25–0,30 el 22 % del tiempo. 24 s después del FIN, drones levantados a mano (no es vuelo) |
 | `2026-12-11_11-04-37_corrida_E.zip` | Misión completa de 3 niveles sin giro, `s_form` 0,29, persianas cerradas, esperas de 3 s (despegue) y 2,5 s (formación quieta). 6 aterrizajes suaves; formación fuera de 0,25–0,30 el 8 % del tiempo; despegue 4,6 / 7,0 / 7,1 cm |
 | `2026-12-11_13-06-18_corrida_G.zip` | Igual que la E, con la corrección del corrimiento (`offset_correction`). Despegue 1,4 / 1,9 / 2,5 cm (resuelto); aterrizaje hasta 9,7 cm; formación fuera de rango el 33 % del tiempo |
+| `2026-12-12_13-10-37_presentacion.zip` | **Corrida de la presentación**: misión completa de 3 niveles (cf1; cf2,cf3; los tres), igual que la G. Sin emergencias, 6 aterrizajes suaves. Despegue hasta 4,3 cm, aterrizaje hasta 6,5 cm (nivel 3), cruces a menos de 4,4 cm del centro, formación 0,240–0,322 m. Antes del nivel 3, ~38 s en PLAN_INVALIDO hasta que se acomodaron los drones en los pads (`resultados/validacion_lab_presentacion.txt`) |
+| `2026-12-12_13-18-15_prueba_safety.zip` | Prueba de la seguridad pedida por un docente: misión de los tres; en ARMAR_FILA empujan a cf3 con la mano hacia cf1, a 0,15 m salta la PARADA DE EMERGENCIA y aterrizan los tres. Ya en el piso, cf1 queda bloqueado (`M1/M2 blocked`, `Locked, reboot required`) |
 
 Para analizar uno: descomprimir y `ros2 run hoop_mission validate_requirements <carpeta>` (si es una
 corrida de la misión), o abrir el `.mcap` con `rosbag2_py`. Para los del 04/12:

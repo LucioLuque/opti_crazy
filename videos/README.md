@@ -256,3 +256,42 @@ además tenía mal enlace de radio. Es la batería, no el programa: separarla.
   aterrizaje y en la formación.
 - **Probado en:** pendiente.
 
+---
+
+## 12/12: presentación (cf1; cf2,cf3; los tres)
+
+Hubo tres corridas. La primera (`13-06-54`) salió mal en el nivel 2: un dron tocaba el cable con
+la hélice. Ese bag se borró.
+
+### 13-10-37: la corrida de la presentación
+
+| | |
+|---|---|
+| Montaje | `montajes/13_2026-12-12_13-10-37_presentacion_montaje.mp4` (5,6 min; sin celular todavía, se actualiza cuando llegue) |
+| Bag | `bags/2026-12-12_13-10-37_presentacion.zip` |
+
+- **Qué pasó:** misión completa de 3 niveles sin giro, igual que la G (`s_form` 0,29, esperas de
+  3 y 2,5 s, corrección del corrimiento). Sin emergencias, 6 aterrizajes suaves. Corrigió el
+  corrimiento 4 veces (cf1 y cf3, de 3,2 a 5,2 cm). Cruces a menos de 4,4 cm del centro.
+- **Qué salió mal:**
+  - Antes del nivel 3, la misión quedó ~38 s en PLAN_INVALIDO (179,8–202,6 s del bag): al armar la
+    formación, cf1 (y después cf3) quedaba fuera del ENTORNO, en x ≈ 1,05. Se acomodaron los
+    drones en los pads hasta que el plan dio válido, y el nivel 3 arrancó a los 217,6 s.
+  - Formación: nivel 2 entre 0,253 y 0,310 m, nivel 3 entre 0,240 y 0,322 m (promedio 0,28 m;
+    cada par fuera de 0,25–0,30 el 10–11 % del tiempo).
+  - Aterrizaje del nivel 3 a 6,5 cm del ORIGEN (niveles 1 y 2: 2,6 y 3,8 cm). Despegue hasta 4,3 cm.
+- **Validador:** `resultados/validacion_lab_presentacion.txt`.
+
+### 13-18-15: prueba de la seguridad
+
+| | |
+|---|---|
+| Montaje | pendiente (la cámara de arriba no la grabó; depende del celular) |
+| Bag | `bags/2026-12-12_13-18-15_prueba_safety.zip` |
+
+- **Qué pasó:** un docente quiso probar la seguridad. Misión de los tres; a los 32 s del bag, en
+  ARMAR_FILA, empujaron a cf3 con la mano hacia cf1. A los 33,3 s estaban a 0,15 m y saltó la
+  PARADA DE EMERGENCIA ("cf1 y cf3 a 0.15 m"): la misión dejó de mandar comandos y la seguridad
+  aterrizó a los tres (de 1,14 m al piso en ~2,5 s).
+- **Qué salió mal:** ya en el piso (37,9 s), cf1 marcó `M1/M2 blocked or not responding` y
+  `Locked, reboot required`: quedó apoyado a ~10 cm de cf3. Se destraba apagándolo y prendiéndolo.

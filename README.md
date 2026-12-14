@@ -148,6 +148,12 @@ la misión arma cada dron del nivel (`/{name}/arm`). Con varios niveles alcanza 
 `/mission/start`: al aterrizar un nivel espera `level_pause` (2 s) y arranca solo el siguiente
 (`wait_start_between_levels:=true` para que cada nivel espere su `/mission/start`).
 
+Resultado en el lab: la corrida de la presentación (12/12, bag
+`bags/2026-12-12_13-10-37_presentacion.zip`) completó los 3 niveles sin emergencias, con todos los
+cruces a menos de 4,4 cm del centro de la ventana. Lo que el validador marca fuera de la consigna
+es la formación (0,240–0,322 m en el nivel 3) y el aterrizaje del nivel 3 (6,5 cm del ORIGEN, con
+5 cm de tolerancia). El informe completo está en `resultados/validacion_lab_presentacion.txt`.
+
 `lab.yaml` tiene los ajustes que salieron de los vuelos: lado del triángulo de 0,29 m (con 3
 drones el triángulo se achica unos cm en vuelo), 3 s quietos después de despegar y 2,5 s con la
 formación armada antes de viajar, y la corrección del corrimiento activada
